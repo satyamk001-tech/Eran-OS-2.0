@@ -19,6 +19,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends build-essential pkg-config libx11-dev libcairo2-dev libpango1.0-dev librsvg2-dev libpng-dev libjpeg-dev libfreetype6-dev grub-common fonts-dejavu-core desktop-file-utils xvfb
       - name: Validate, compile and test
         run: |
-          make check-source desktop applications
+          make check-source tools desktop applications
           make test
           bash tests/full-stage

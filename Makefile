@@ -5,13 +5,17 @@ CC ?= gcc
 CFLAGS ?= -Wall -Wextra -Werror -O2
 NATIVE_SRCS := native/eran_util.c native/eran_calc.c native/eran_sysmon.c native/eran_devmgr.c
 UI_SRCS := native/ui/eran_ui.c native/ui/eran_cfg.c native/tools/eran_sha256.c
-DEV_INC := build/dev/usr/include
+HAS_STAGED_DEV := $(wildcard build/dev/usr/include)
+DEV_INC ?= $(if $(HAS_STAGED_DEV),build/dev/usr/include,/usr/include)
 GUI_CFLAGS := -std=c11 -Inative -Inative/ui -Inative/tools \
 	-I$(DEV_INC) -I$(DEV_INC)/x86_64-linux-gnu -I$(DEV_INC)/cairo \
 	-I$(DEV_INC)/pango-1.0 -I$(DEV_INC)/glib-2.0 -I$(DEV_INC)/../lib/x86_64-linux-gnu/glib-2.0/include \
 	-I$(DEV_INC)/harfbuzz -I$(DEV_INC)/freetype2 -I$(DEV_INC)/librsvg-2.0 -I$(DEV_INC)/gdk-pixbuf-2.0
-GUI_LIBS := -l:libX11.so.6 -l:libcairo.so.2 -l:libpangocairo-1.0.so.0 -l:libpango-1.0.so.0 \
-	-l:librsvg-2.so.2 -l:libgobject-2.0.so.0 -l:libglib-2.0.so.0 -l:libpng16.so.16 -l:libjpeg.so.8 -pthread -lm
+GUI_LIBS ?= $(if $(HAS_STAGED_DEV),\
+	-l:libX11.so.6 -l:libcairo.so.2 -l:libpangocairo-1.0.so.0 -l:libpango-1.0.so.0 \
+	-l:librsvg-2.so.2 -l:libgobject-2.0.so.0 -l:libglib-2.0.so.0 -l:libpng16.so.16 -l:libjpeg.so.8 -pthread -lm,\
+	-lX11 -lcairo -lpangocairo-1.0 -lpango-1.0 -lrsvg-2 -lgobject-2.0 -lglib-2.0 -lpng16 -ljpeg -pthread -lm)
+PNG_LIB ?= $(if $(HAS_STAGED_DEV),-l:libpng16.so.16,-lpng16)
 
 all: test iso
 
@@ -92,7 +96,7 @@ test: native tools desktop applications
 
 test-vm:
 	mkdir -p build/bin
-	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/verify_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c -l:libpng16.so.16 -o build/bin/verify_vm
+	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/verify_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c $(PNG_LIB) -o build/bin/verify_vm
 	./build/bin/verify_vm
 
 run:
@@ -110,12 +114,12 @@ release: test iso
 .PHONY: test-ui test-vm-offline
 test-ui:
 	mkdir -p build/bin
-	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/ui_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c -l:libpng16.so.16 -o build/bin/ui_vm
+	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/ui_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c $(PNG_LIB) -o build/bin/ui_vm
 	./build/bin/ui_vm
 
 test-vm-offline:
 	mkdir -p build/bin
-	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/verify_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c -l:libpng16.so.16 -o build/bin/verify_vm
+	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/verify_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c $(PNG_LIB) -o build/bin/verify_vm
 	./build/bin/verify_vm --offline
 
 .PHONY: check-source

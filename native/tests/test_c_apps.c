@@ -57,7 +57,13 @@ static void test_taskmgr(void) {
     taskmgr_state_t st;
     eran_win_t *w = taskmgr_create_window(&st, ERAN_WIN_OFFSCREEN);
     assert(w != NULL);
-    assert(st.proc_len > 10);
+    assert(st.proc_len >= 1);
+    uint64_t self_pid = (uint64_t)getpid();
+    int found_self = 0;
+    for (size_t i = 0; i < st.proc_len; i++) {
+        if (st.procs[i].pid == self_pid) found_self = 1;
+    }
+    assert(found_self == 1);
     assert(st.res_len >= 2);
     eran_win_render_now(w);
     assert(eran_win_save_png(w, "build/c_taskmgr.png") == 0);
@@ -271,6 +277,7 @@ static void test_desktop_and_cli(void) {
 }
 
 int main(void) {
+    eran_mkdir_p("build", 0755);
     test_calc();
     test_devmgr();
     test_taskmgr();
