@@ -1,14 +1,9 @@
-from pathlib import Path
-import subprocess
-root=Path('build/root')
-wanted=set()
-for path in root.rglob('*'):
-    if path.is_file():
-        dest=Path('/')/path.relative_to(root)
-        wanted.update([str(dest),str(dest.resolve())])
-wanted.update(['/usr/bin/python3','/usr/bin/grub-mkrescue','/usr/lib/grub/i386-pc/boot.img'])
-packages=[]
-for record in Path('/var/lib/dpkg/info').glob('*.list'):
-    if not wanted.isdisjoint(record.read_text().splitlines()):
-        packages.append(record.stem)
-subprocess.run(['dpkg-query','-W',*packages],check=True)
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+bin="$root/build/bin/eran-manifest"
+if [ ! -x "$bin" ] || [ "$root/native/tools/eran_manifest.c" -nt "$bin" ]; then
+    mkdir -p "$root/build/bin"
+    cc -std=c11 -Wall -Wextra -Werror -O2 "$root/native/tools/eran_manifest.c" "$root/native/tools/eran_sha256.c" -o "$bin"
+fi
+exec "$bin" "$@"

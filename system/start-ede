@@ -71,6 +71,6 @@ if ! xdpyinfo >/dev/null; then cat /var/log/Xorg.0.log; exit 1; fi
 status=0
 grep -E "evdev|FBDEV|\(EE\)" /var/log/Xorg.0.log || true
 echo "ERAN_HOME_FILES $(ls -1 "$ERAN_HOME/Desktop" 2>/dev/null | tr '\n' ',')"
-su "$ERAN_USER" -c 'cd; jwm -f /etc/jwm.xml & exec python3 /usr/share/eran/eran.py --eran-session' || status=$?
+su "$ERAN_USER" -c 'cd; jwm -f /etc/jwm.xml & exec /usr/bin/eran-desktop --eran-session' || status=$?
 kill "$pid" || true
 case "$status" in 20) poweroff -f;; 21) reboot -f;; esac

@@ -3,7 +3,9 @@ set -eu
 for program in xfwm4 xfsettingsd wmctrl xprop lxpolkit firefox-esr thunar mousepad vlc wpctl nmtui i3lock; do
     command -v "$program" >/dev/null
 done
-/usr/bin/python3 -c 'from PyQt5 import QtWidgets, QtSvg; from gi.repository import Gio'
+for bin in eran-desktop eran-files eran-calculator eran-task-manager eran-device-manager eran-photos eran-updater eran-ai eran-installer eran-sys eran-install-run; do
+    test -x "/usr/bin/$bin"
+done
 test -x /usr/bin/eran-session
 test -s /usr/share/eran/assets/horizon.png
 test -e /usr/share/xsessions/eran.desktop

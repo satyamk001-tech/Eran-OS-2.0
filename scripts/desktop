@@ -3,25 +3,26 @@ set -euo pipefail
 source kernel/config
 r=build/root
 a=x86_64-linux-gnu
-p=/usr/lib/python3/dist-packages
-mkdir -p "$r"/{usr/lib/$a,usr/lib/$a/glib-2.0,lib64,etc/X11,etc/fonts,etc/ssl/certs,var/lib/xkb,usr/share/applications,usr/share/eran/boot/i386-pc,usr/lib/python3/dist-packages/PyQt5}
+mkdir -p "$r"/{usr/lib/$a,lib64,etc/X11,etc/fonts,etc/ssl/certs,var/lib/xkb,usr/share/applications,usr/share/eran/boot/i386-pc,usr/share/eran/assets}
 ln -s usr/lib "$r/lib"
 cp -L /lib64/ld-linux* "$r/lib64/"
-cp -L build/tools/usr/bin/{xterm,jwm,wmctrl} /usr/bin/{lspci,xprop,xkbcomp,xdpyinfo,xauth,xrandr,setxkbmap,python3} "$r/usr/bin/"
-cp -L /usr/lib/$a/glib-2.0/gio-launch-desktop "$r/usr/lib/$a/glib-2.0/"
+cp -L build/tools/usr/bin/{xterm,jwm,wmctrl} /usr/bin/{lspci,xprop,xkbcomp,xdpyinfo,xauth,xrandr,setxkbmap,curl} "$r/usr/bin/"
 cp -L /usr/sbin/{sfdisk,mke2fs,blkid,grub-bios-setup} "$r/usr/sbin/"
 ln -s mke2fs "$r/usr/sbin/mkfs.ext4"
-cp -aL --parents /usr/share/fonts/truetype/noto/NotoSansDevanagari-{Regular,Bold}.ttf /usr/share/misc/pci.ids /usr/lib/python3.14 "$p/gi" /usr/share/{X11,fonts/truetype/dejavu,fonts/X11/misc,terminfo/x} /usr/lib/xorg /usr/lib/$a/girepository-1.0/{GObject,GLib,Gio,GModule,GioUnix,GLibUnix}-2.0.typelib /usr/lib/$a/qt5/plugins/{platforms/libqxcb.so,imageformats,iconengines} "$r/"
+cp -aL --parents /usr/share/fonts/truetype/noto/NotoSansDevanagari-{Regular,Bold}.ttf /usr/share/misc/pci.ids /usr/share/{X11,fonts/truetype/dejavu,fonts/X11/misc,terminfo/x} /usr/lib/xorg "$r/"
 cp build/tools/usr/lib/xorg/modules/input/evdev_drv.so "$r/usr/lib/xorg/modules/input/"
-cp build/tools$p/PyQt5/{__init__.py,sip.*so,Qt{Core,Gui,Widgets,Svg}.abi3.so} "$r$p/PyQt5/"
+test -f build/dev/usr/include/X11/Xlib.h || sh scripts/fetch --dest build/dev $(cat system/dev.packages)
+make -s native tools desktop applications
+cp native/liberan_native.so "$r/usr/lib/$a/liberan_native.so"
+cp native/eran-sys "$r/usr/bin/eran-sys"
+install -m 755 build/bin/eran-{desktop,files,calculator,task-manager,device-manager,photos,updater,ai,installer} "$r/usr/bin/"
 if command -v gcc >/dev/null; then
-    gcc -Wall -Wextra -Werror -O2 -fPIC -shared native/eran_util.c native/eran_calc.c native/eran_sysmon.c native/eran_devmgr.c -lm -o "$r/usr/lib/$a/liberan_native.so"
-    gcc -Wall -Wextra -Werror -O2 native/eran_cli.c native/eran_util.c native/eran_calc.c native/eran_sysmon.c native/eran_devmgr.c -lm -o "$r/usr/bin/eran-sys"
+    gcc -Wall -Wextra -Werror -O2 applications/eran-installer/eran-install-run.c -o "$r/usr/bin/eran-install-run"
+    chmod 4755 "$r/usr/bin/eran-install-run"
 else
-    echo "Native C engine requires GCC" >&2
+    echo "Installer launcher requires GCC" >&2
     exit 1
 fi
-find "$r" -name __pycache__ -type d -prune -exec rm -rf {} +
 rm -rf "$r"/usr/lib/xorg/modules/{extensions,input/{wacom,inputtest}*,drivers/{amdgpu,ati,intel,nouveau,qxl,radeon}*}
 export LD_LIBRARY_PATH=build/tools/usr/lib/$a
 find "$r/usr" -type f \( -name '*.so' -o -path '*/usr/bin/*' -o -path '*/usr/sbin/*' -o -name Xorg \) -print0 | xargs -0 ldd >build/libs
@@ -101,40 +102,16 @@ FC
 cp "$r/etc/fonts.conf" "$r/etc/fonts/fonts.conf"
 printf 'root:x:0:0:root:/root:/bin/sh\neran:x:1000:1000:Eran:/home/eran:/bin/sh\n' >"$r/etc/passwd"
 printf 'root:x:0:\ntty:x:5:\neran:x:1000:\n' >"$r/etc/group"
-cp -r desktop/. "$r/usr/share/eran/"
-cp -r applications "$r/usr/share/eran/applications"
+cp -r desktop/assets/. "$r/usr/share/eran/assets/"
 cp build/bootx64.efi "$r/usr/share/eran/boot/bootx64.efi"
 cp /usr/lib/grub/i386-pc/boot.img "$r/usr/share/eran/boot/i386-pc/boot.img"
 cp build/core.img "$r/usr/share/eran/boot/i386-pc/core.img"
 cp build/kernel/boot/vmlinuz-* "$r/usr/share/eran/boot/vmlinuz"
 cp build/initrd-disk.zst "$r/usr/share/eran/boot/initrd.zst"
 install -m 755 initramfs/init-installed "$r/usr/share/eran/boot/init-installed"
-if command -v gcc >/dev/null; then
-    gcc -Wall -Wextra -Werror -O2 applications/eran-installer/eran-install-run.c -o "$r/usr/bin/eran-install-run"
-    chmod 4755 "$r/usr/bin/eran-install-run"
-else
-    echo "Installer launcher requires GCC" >&2
-    exit 1
-fi
 install system/start-ede "$r/usr/bin/"
 cp system/jwm.xml "$r/etc/"
 for f in build/debs/*.deb; do dpkg-deb -W "$f"; done >> dist/Eran-OS-2.0-packages.txt
-chmod +x "$r/usr/share/eran/files.py" \
-    "$r/usr/share/eran/applications/eran-task-manager/task_manager.py" \
-    "$r/usr/share/eran/applications/eran-device-manager/device_manager.py" \
-    "$r/usr/share/eran/applications/eran-calculator/calculator.py" \
-    "$r/usr/share/eran/applications/eran-ai/eran_ai.py" \
-    "$r/usr/share/eran/applications/eran-updater/updater.py" \
-    "$r/usr/share/eran/applications/eran-photos/photos.py" \
-    "$r/usr/share/eran/applications/eran-installer/installer.py"
-ln -s ../share/eran/files.py "$r/usr/bin/eran-files"
-ln -s ../share/eran/applications/eran-task-manager/task_manager.py "$r/usr/bin/eran-task-manager"
-ln -s ../share/eran/applications/eran-device-manager/device_manager.py "$r/usr/bin/eran-device-manager"
-ln -s ../share/eran/applications/eran-calculator/calculator.py "$r/usr/bin/eran-calculator"
-ln -s ../share/eran/applications/eran-ai/eran_ai.py "$r/usr/bin/eran-ai"
-ln -s ../share/eran/applications/eran-updater/updater.py "$r/usr/bin/eran-updater"
-ln -s ../share/eran/applications/eran-photos/photos.py "$r/usr/bin/eran-photos"
-ln -s ../share/eran/applications/eran-installer/installer.py "$r/usr/bin/eran-installer"
 cat >"$r/usr/bin/eran-terminal" <<'SH'
 #!/bin/sh
 exec xterm -fa 'DejaVu Sans Mono' -fs 12 -bg '#171627' -fg white "$@"
@@ -158,6 +135,6 @@ do
 done
 echo 'PRETTY_NAME="Eran OS 2.0 (Afterglow) • RAM edition"' >"$r/etc/os-release"
 # Record host package versions for libraries, executables and shared data.
-python3 scripts/manifest >>dist/Eran-OS-2.0-packages.txt
+sh scripts/manifest >>dist/Eran-OS-2.0-packages.txt
 sort -u -o dist/Eran-OS-2.0-packages.txt dist/Eran-OS-2.0-packages.txt
 cp dist/Eran-OS-2.0-packages.txt "$r/etc/eran-packages.txt"

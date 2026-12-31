@@ -16,7 +16,7 @@ xfce4-power-manager &
 blueman-applet &
 # Restart a failed shell once. Exit to the login manager on repeated failure.
 for attempt in 1 2; do
-    /usr/bin/python3 /usr/share/eran/eran.py --eran-session && break
+    /usr/bin/eran-desktop --eran-session && break
     sleep 2
 done
 kill "$wm" 2>/dev/null || true

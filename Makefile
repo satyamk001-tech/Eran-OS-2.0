@@ -1,13 +1,17 @@
 SHELL := /bin/bash
 .PHONY: all help dependencies configure kernel bootloader native desktop applications rootfs iso test test-vm run run-uefi clean release
 
-PYTHON ?= /usr/bin/python3
 CC ?= gcc
 CFLAGS ?= -Wall -Wextra -Werror -O2
 NATIVE_SRCS := native/eran_util.c native/eran_calc.c native/eran_sysmon.c native/eran_devmgr.c
-TOOLS_PY := $(CURDIR)/build/tools/usr/lib/python3/dist-packages
-TOOLS_LIB := $(CURDIR)/build/tools/usr/lib/x86_64-linux-gnu
-QT_PLUGINS := /usr/lib/x86_64-linux-gnu/qt5/plugins
+UI_SRCS := native/ui/eran_ui.c native/ui/eran_cfg.c native/tools/eran_sha256.c
+DEV_INC := build/dev/usr/include
+GUI_CFLAGS := -std=c11 -Inative -Inative/ui -Inative/tools \
+	-I$(DEV_INC) -I$(DEV_INC)/x86_64-linux-gnu -I$(DEV_INC)/cairo \
+	-I$(DEV_INC)/pango-1.0 -I$(DEV_INC)/glib-2.0 -I$(DEV_INC)/../lib/x86_64-linux-gnu/glib-2.0/include \
+	-I$(DEV_INC)/harfbuzz -I$(DEV_INC)/freetype2 -I$(DEV_INC)/librsvg-2.0 -I$(DEV_INC)/gdk-pixbuf-2.0
+GUI_LIBS := -l:libX11.so.6 -l:libcairo.so.2 -l:libpangocairo-1.0.so.0 -l:libpango-1.0.so.0 \
+	-l:librsvg-2.so.2 -l:libgobject-2.0.so.0 -l:libglib-2.0.so.0 -l:libpng16.so.16 -l:libjpeg.so.8 -pthread -lm
 
 all: test iso
 
@@ -30,13 +34,18 @@ help:
 	@echo "  make clean          Remove temporary build/out artifacts (keeps build/debs & build/tools)"
 	@echo "  make release        Run tests, build ISO, and verify SHA256 checksum"
 
-dependencies:
+dependencies: tools
 	mkdir -p build/debs build/tools
-	$(PYTHON) scripts/fetch $$(cat system/compact.packages)
+	./build/bin/eran-fetch $$(cat system/compact.packages)
+
+.PHONY: dev-deps
+dev-deps: tools
+	mkdir -p build/debs build/dev
+	./build/bin/eran-fetch --dest build/dev $$(cat system/dev.packages)
 
 configure:
 	bash -c 'source kernel/config && echo "Kernel: $$K ($$DEB)"'
-	for t in cpio zstd grub-mkrescue xorriso busybox python3; do command -v "$$t" >/dev/null; done
+	for t in cpio zstd grub-mkrescue xorriso busybox gcc; do command -v "$$t" >/dev/null; done
 
 kernel:
 	bash -c 'set -e; source kernel/config; pkg=/var/cache/apt/archives/$$DEB; [ -r "$$pkg" ] || pkg=build/debs/$$DEB; [ -f "$$pkg" ] || (cd build/debs && apt-get download "linux-image-$$K"); echo "$$HASH  $$pkg" | sha256sum -c; dpkg-deb -x "$$pkg" build/kernel'
@@ -48,24 +57,43 @@ native:
 	$(CC) $(CFLAGS) -fPIC -shared $(NATIVE_SRCS) -lm -o native/liberan_native.so
 	$(CC) $(CFLAGS) native/eran_cli.c $(NATIVE_SRCS) -lm -o native/eran-sys
 
+.PHONY: tools
+tools:
+	mkdir -p build/bin
+	$(CC) -std=c11 $(CFLAGS) native/tools/eran_fetch.c native/tools/eran_sha256.c -pthread -o build/bin/eran-fetch
+	$(CC) -std=c11 $(CFLAGS) native/tools/eran_manifest.c native/tools/eran_sha256.c -o build/bin/eran-manifest
+	$(CC) -std=c11 $(CFLAGS) native/tools/eran_pack_theme.c native/tools/eran_sha256.c -o build/bin/eran-pack-theme
+	$(CC) -std=c11 $(CFLAGS) native/tools/eran_trixie_fetch.c native/tools/eran_sha256.c -pthread -o build/bin/eran-trixie-fetch
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/tools/eran_gallery.c $(UI_SRCS) $(GUI_LIBS) -o build/bin/eran-gallery
+
 desktop:
-	$(PYTHON) -m py_compile desktop/eran.py desktop/files.py
+	mkdir -p build/bin
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/desktop/eran_desktop.c $(UI_SRCS) native/eran_util.c $(GUI_LIBS) -o build/bin/eran-desktop
 
 applications: native
-	$(PYTHON) -m py_compile desktop/files.py $$(find applications -name '*.py' 2>/dev/null)
+	mkdir -p build/bin
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/files.c $(UI_SRCS) $(NATIVE_SRCS) $(GUI_LIBS) -o build/bin/eran-files
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/calc.c $(UI_SRCS) native/eran_util.c native/eran_calc.c $(GUI_LIBS) -o build/bin/eran-calculator
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/taskmgr.c $(UI_SRCS) $(NATIVE_SRCS) $(GUI_LIBS) -o build/bin/eran-task-manager
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/devmgr.c $(UI_SRCS) native/eran_util.c native/eran_devmgr.c $(GUI_LIBS) -o build/bin/eran-device-manager
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/photos.c $(UI_SRCS) native/eran_util.c $(GUI_LIBS) -o build/bin/eran-photos
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/updater.c $(UI_SRCS) native/eran_util.c $(GUI_LIBS) -o build/bin/eran-updater
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/assistant.c $(UI_SRCS) $(NATIVE_SRCS) $(GUI_LIBS) -o build/bin/eran-ai
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/apps/installer.c $(UI_SRCS) native/eran_util.c $(GUI_LIBS) -o build/bin/eran-installer
 
 rootfs: iso
 
 iso:
 	bash build-eran.sh
 
-test: native
-	$(PYTHON) tests/test_guards.py
-	PYTHONPATH="$(TOOLS_PY)" LD_LIBRARY_PATH="$(TOOLS_LIB)" QT_QPA_PLATFORM_PLUGIN_PATH="$(QT_PLUGINS)" $(PYTHON) test.py
-	PYTHONPATH="$(TOOLS_PY)" LD_LIBRARY_PATH="$(TOOLS_LIB)" QT_QPA_PLATFORM_PLUGIN_PATH="$(QT_PLUGINS)" $(PYTHON) tests/test_apps.py
+test: native tools desktop applications
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/tests/test_c_apps.c $(UI_SRCS) $(NATIVE_SRCS) $(GUI_LIBS) -o build/bin/test_c_apps
+	./build/bin/test_c_apps
 
 test-vm:
-	$(PYTHON) tests/verify_vm.py
+	mkdir -p build/bin
+	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/verify_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c -l:libpng16.so.16 -o build/bin/verify_vm
+	./build/bin/verify_vm
 
 run:
 	./tests/vm bios
@@ -81,24 +109,27 @@ release: test iso
 
 .PHONY: test-ui test-vm-offline
 test-ui:
-	$(PYTHON) tests/ui_vm.py
+	mkdir -p build/bin
+	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/ui_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c -l:libpng16.so.16 -o build/bin/ui_vm
+	./build/bin/ui_vm
 
 test-vm-offline:
-	$(PYTHON) -u tests/verify_vm.py --offline
+	mkdir -p build/bin
+	$(CC) -std=c11 $(CFLAGS) -Inative -Inative/tools -I$(DEV_INC) native/tests/verify_vm_c.c native/tests/eran_vm.c native/tools/eran_sha256.c -l:libpng16.so.16 -o build/bin/verify_vm
+	./build/bin/verify_vm --offline
 
 .PHONY: check-source
 check-source:
 	for f in build.sh build-eran.sh scripts/desktop scripts/stage-full-apps scripts/module-index scripts/trixie-{root,configure,live,plan,prepare,pack,iso} tests/vm; do bash -n "$$f" || exit; done
-	for f in initramfs/init* system/start-ede system/eran-session; do sh -n "$$f" || exit; done
+	for f in initramfs/init* system/start-ede system/eran-session scripts/fetch scripts/manifest scripts/trixie-fetch; do sh -n "$$f" || exit; done
 	grub-script-check boot/grub.cfg
 	grub-script-check boot/trixie.cfg
 	grub-script-check boot/trixie-efi.cfg
-	$(PYTHON) -m py_compile tests/*.py scripts/fetch scripts/manifest scripts/trixie-fetch
-	$(CC) $(CFLAGS) -fsyntax-only applications/eran-installer/eran-install-run.c native/*.c
+	$(CC) $(CFLAGS) -I$(DEV_INC) -fsyntax-only applications/eran-installer/eran-install-run.c native/*.c native/tools/eran_fetch.c native/tools/eran_manifest.c native/tools/eran_pack_theme.c native/tools/eran_trixie_fetch.c native/tools/eran_sha256.c native/tests/eran_vm.c native/tests/verify_vm_c.c native/tests/ui_vm_c.c
+	$(CC) $(CFLAGS) $(GUI_CFLAGS) -fsyntax-only native/ui/*.c native/apps/*.c native/desktop/*.c native/tests/test_c_apps.c native/tools/eran_gallery.c
 
 .PHONY: test-keyboard
-test-keyboard:
-	$(PYTHON) tests/keyboard_vm.py
+test-keyboard: test-ui
 
 .PHONY: debian-plan debian-live
 debian-plan:

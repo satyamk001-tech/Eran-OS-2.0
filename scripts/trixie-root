@@ -15,17 +15,14 @@ if [[ ${1:-} == bootstrap ]]; then
     ln -sf "$base/InRelease" "$mirror/dists/trixie/"
     ln -sf "$base/Packages.xz" "$mirror/dists/trixie/main/binary-amd64/"
     (cd "$base/archives" && sha256sum --quiet -c ../packages.sha256)
-    python3 - "$base" "$mirror" <<'PY'
-import pathlib,sys
-base,mirror=map(pathlib.Path,sys.argv[1:])
-for line in (base/'lists/deb.debian.org_debian_dists_trixie_main_binary-amd64_Packages').open():
-    if line.startswith('Filename: pool/'):
-        target=mirror/line.split()[1]
-        source=base/'archives'/target.name
-        if source.is_file() and not target.exists():
-            target.parent.mkdir(parents=True,exist_ok=True)
-            target.symlink_to(source)
-PY
+    while IFS= read -r rel; do
+        source="$base/archives/${rel##*/}"
+        target="$mirror/$rel"
+        if [[ -f $source && ! -e $target ]]; then
+            mkdir -p "${target%/*}"
+            ln -s "$source" "$target"
+        fi
+    done < <(awk '/^Filename: pool\// { print $2 }' "$base/lists/deb.debian.org_debian_dists_trixie_main_binary-amd64_Packages")
     TAR_OPTIONS=--no-same-owner "$tool" --arch=amd64 --foreign --variant=minbase --keyring="$base/keys/usr/share/keyrings/debian-archive-keyring.gpg" trixie "$root" "file://$mirror"
     exit
 fi

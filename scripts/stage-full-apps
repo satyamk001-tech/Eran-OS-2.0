@@ -1,23 +1,16 @@
 #!/bin/bash
-# Reuse native tools in the Debian profile. The compact disk installer and
-# Ubuntu mirror checker intentionally stay out of this profile.
+# Reuse pure-C native applications in the Debian profile.
 set -euo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
 root=${1:?staging root}
 [[ $root == config/includes.chroot && -d $root/usr/share/eran ]]
 install -d "$root/usr/share/applications" "$root/usr/bin" "$root/usr/share/eran/native"
-install -m755 "$src/desktop/files.py" "$root/usr/share/eran/files.py"
-ln -s ../share/eran/files.py "$root/usr/bin/eran-files"
-install -Dm644 "$src/applications/eran_native.py" "$root/usr/share/eran/applications/eran_native.py"
-if command -v gcc >/dev/null; then
-    gcc -Wall -Wextra -Werror -O2 -fPIC -shared "$src/native/eran_util.c" "$src/native/eran_calc.c" "$src/native/eran_sysmon.c" "$src/native/eran_devmgr.c" -lm -o "$root/usr/share/eran/native/liberan_native.so"
-    gcc -Wall -Wextra -Werror -O2 "$src/native/eran_cli.c" "$src/native/eran_util.c" "$src/native/eran_calc.c" "$src/native/eran_sysmon.c" "$src/native/eran_devmgr.c" -lm -o "$root/usr/bin/eran-sys"
-fi
-for app in task-manager device-manager calculator photos; do
-    name=${app//-/_}
-    path="applications/eran-$app/$name.py"
-    install -Dm755 "$src/$path" "$root/usr/share/eran/$path"
-    ln -s "../share/eran/$path" "$root/usr/bin/eran-$app"
+make -s -C "$src" native desktop applications
+install -m755 "$src/native/liberan_native.so" "$root/usr/share/eran/native/liberan_native.so"
+install -m755 "$src/native/eran-sys" "$root/usr/bin/eran-sys"
+install -m755 "$src/build/bin/eran-desktop" "$root/usr/bin/eran-desktop"
+for app in files task-manager device-manager calculator photos; do
+    install -m755 "$src/build/bin/eran-$app" "$root/usr/bin/eran-$app"
 done
 while IFS='|' read -r id title exec art category; do
     cat > "$root/usr/share/applications/eran-$id.desktop" <<ENTRY

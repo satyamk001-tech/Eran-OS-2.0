@@ -30,10 +30,11 @@ install -Dm755 "$src/system/0029-eran-user" "$root/usr/lib/live/config/0029-eran
 install -Dm644 "$src/system/eran.desktop" "$root/usr/share/xsessions/eran.desktop"
 install -Dm644 "$src/system/90-eran.conf" "$root/etc/lightdm/lightdm.conf.d/90-eran.conf"
 install -Dm644 "$src/system/greeter.conf" "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/90-eran.conf"
-install -Dm644 "$src/desktop/eran.py" "$root/usr/share/eran/eran.py"
 install -d "$root/usr/share/eran/assets" "$root/etc/skel/.config/gtk-3.0"
 install -m644 "$src"/desktop/assets/* "$root/usr/share/eran/assets/"
-python3 "$src/pack-theme.py" "$root/usr/share/icons"
+mkdir -p "$src/build/bin"
+gcc -std=c11 -Wall -Wextra -Werror -O2 "$src/native/tools/eran_pack_theme.c" "$src/native/tools/eran_sha256.c" -o "$src/build/bin/eran-pack-theme"
+"$src/build/bin/eran-pack-theme" "$root/usr/share/icons" "$src/desktop/assets"
 bash "$src/scripts/stage-full-apps" "$root"
 cat > "$root/etc/skel/.config/gtk-3.0/settings.ini" <<'GTK'
 [Settings]

@@ -28,4 +28,7 @@ int eran_read_file_alloc(const char *path, char **out, size_t *out_len);
 /* Read basename of a symlink target (e.g. driver symlink). Returns 0 on success. */
 int eran_read_link_name(const char *path, char *out, size_t cap);
 
+/* Case-insensitive ASCII substring search (returns 1 if needle empty or found, else 0). */
+int eran_strcasestr(const char *hay, const char *needle);
+
 #endif /* ERAN_UTIL_H */

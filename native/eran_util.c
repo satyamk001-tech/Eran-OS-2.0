@@ -158,3 +158,15 @@ int eran_read_link_name(const char *path, char *out, size_t cap) {
     snprintf(out, cap, "%s", base);
     return 0;
 }
+
+int eran_strcasestr(const char *hay, const char *needle) {
+    if (!needle || !needle[0]) return 1;
+    if (!hay) return 0;
+    size_t nl = strlen(needle);
+    for (const char *p = hay; *p; p++) {
+        size_t i = 0;
+        while (i < nl && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) i++;
+        if (i == nl) return 1;
+    }
+    return 0;
+}

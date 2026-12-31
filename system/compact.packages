@@ -1,1 +1,1 @@
-grub-efi-amd64-bin mtools python3-pyqt5 python3-pyqt5.sip python3-pyqt5.qtsvg libqt5test5t64 xterm libutempter0 jwm wmctrl xserver-xorg-input-evdev x11-xkb-utils
+grub-efi-amd64-bin mtools xterm libutempter0 jwm wmctrl xserver-xorg-input-evdev x11-xkb-utils

@@ -7,8 +7,7 @@ int main(void) {
     if (getuid() != 0 && getuid() != 1000) return 1;
     if (setgroups(0, NULL) || setgid(0) || setuid(0) || chdir("/")) return 1;
     char *const args[] = {
-        "/usr/bin/python3", "-I",
-        "/usr/share/eran/applications/eran-installer/installer.py", NULL
+        "/usr/bin/eran-installer", NULL
     };
     char *const env[] = {
         "PATH=/usr/sbin:/usr/bin:/sbin:/bin", "HOME=/root", "LANG=C.UTF-8",

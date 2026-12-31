@@ -4,28 +4,25 @@ Status legend: `Planned` | `In Progress` | `Implemented` | `Build Verified` | `V
 
 | Component | Status | Notes |
 |---|---|---|
-| Build System (`Makefile`, `build-eran.sh`) | **Build Verified** | `make test`, `make iso`, `make test-vm`, `make desktop`, `make applications`, `make release` verified |
+| Build System (`Makefile`, `build-eran.sh`, `native/tools/`) | **Build Verified** | Pure-C tools (`eran_fetch`, `eran_manifest`, `eran_pack_theme`, `eran_trixie_fetch`, `eran-gallery`) + POSIX `sh` wrappers (`scripts/fetch`, `scripts/manifest`, `scripts/trixie-fetch`, `scripts/trixie-root`) verified; 102 MiB compact ISO built & SHA-256 verified |
 | GRUB BIOS & UEFI Hybrid Boot (`boot/grub.cfg`, `scripts/efi`, `scripts/bios-disk.cfg`) | **VM Tested** | Both UEFI (`OVMF`) and Legacy BIOS live ISO and installed disk boot to `ERAN_EDE` verified in QEMU |
 | Kernel Modules & Hardware Drivers (`scripts/desktop`) | **VM Tested** | `psmouse`, `hid*`, `usbhid`, `ahci`, `nvme*`, `usb-storage`, `isofs`, `overlay`, `nls_*`, `e1000*` with `depmod` |
-| Networking, DHCP & DNS (`initramfs/init`, `udhcpc.script`) | **VM Tested** | `eth0` (`10.0.2.15/24`), `/etc/resolv.conf` (`10.0.2.3`), and `socket.gethostbyname('archive.ubuntu.com')` verified in QEMU |
-| EDE Desktop Shell (`desktop/eran.py`, `system/jwm.xml`, `system/start-ede`) | **VM Tested** | Offscreen `test.py` passes; dynamic UID 1000 lookup, global `Super+Space`/`Super+A`, `xrandr` display readout/switching |
-| Eran Files + This PC + Eran Trash (`desktop/files.py`) | **VM Tested** | Offscreen tests pass; live VM launch verified; This PC, Trash restore/empty, copy/cut/paste/rename/properties, opens images in `eran-photos` |
-| Eran Photos (`applications/eran-photos/photos.py`) | **VM Tested** | Opened Afterglow and zoomed to 80%. |
-| Native C Engine (`native/`, `applications/eran_native.py`) | **VM Tested** | Compiled `liberan_native.so` + `eran-sys` CLI (`gcc -Wall -Wextra -Werror -O2`); powers Calculator, Task Manager, and Device Manager |
-| Eran Task Manager (`applications/eran-task-manager/task_manager.py`) | **VM Tested** | Native C `/proc` & `statvfs` scanner (`liberan_native.so`); offscreen tests + installed UEFI VM metrics/grid verified |
-| Eran Device Manager (`applications/eran-device-manager/device_manager.py`) | **VM Tested** | Native C `/sys` & `/proc` hardware scanner (`liberan_native.so`); selected PCI inventory in live desktop |
-| Eran Calculator (`applications/eran-calculator/calculator.py`) | **VM Tested** | Native C recursive-descent parser (`eran_calc_eval`); clicked `7 × 6` and verified `42` in QEMU |
-| Eran Assistant (`applications/eran-ai/eran_ai.py`) | **VM Tested** | Selected Storage and verified the optical drive report. |
-| Eran Updater & Recovery (`applications/eran-updater/updater.py`) | **VM Tested** | Opened Packages and Recovery. No upgrades performed. |
-| Eran OS Installer (`applications/eran-installer/installer.py`, `init-disk`, `init-installed`) | **VM Tested** | Offscreen GUI+helper tests pass; GPT + `grub-bios-setup` + `BOOTX64.EFI` install + UEFI & Legacy BIOS boots + `tmpfs` `/tmp` & `/run` + `ext4` cross-reboot persistence verified |
-| Full Debian 13 Live-Build (`build.sh`, `system/packages`) | **Blocked** (local `sudo`) | `build.sh stage` passes; `lb build` requires root + Debian 13 VM or GitHub Actions (`eran-2.yml`) |
+| Networking, DHCP & DNS (`initramfs/init`, `udhcpc.script`) | **VM Tested** (Milestone 6) / Offline verified (Milestone 9) | Prior `make test-vm` verified DHCP `10.0.2.15/24` & DNS `10.0.2.3`; Milestone 9 ISO verified via `make test-vm-offline` |
+| EDE Desktop Shell (`native/desktop/eran_desktop.c`, `native/ui/`, `system/jwm.xml`, `system/start-ede`) | **VM Tested** | Pure C11 X11/Cairo/Pango/`librsvg` desktop shell (`eran-desktop`); command palette (`SIGUSR1`), dock, wallpaper, XKB English/Hindi switcher, calendar, focus timer, quick notes |
+| Eran Files + This PC + Eran Trash + Text Editor (`native/apps/files.c`) | **VM Tested** | Pure C11 `eran-files` (`--this-pc`, `--trash`, `--editor`); freedesktop `.trashinfo` move/restore/purge & UTF-8 English/Devanagari editor verified offscreen and in QEMU |
+| Eran Photos (`native/apps/photos.c`) | **VM Tested** | Pure C11 `eran-photos`; SVG/PNG/JPEG viewer, zoom, 90° rotate, directory cycle, wallpaper setter verified offscreen and in QEMU |
+| Native C Engine & UI Toolkit (`native/`, `native/ui/eran_ui.c`, `native/ui/eran_cfg.c`) | **VM Tested** | Compiled with `gcc 15.2.0` (`-std=c11 -Wall -Wextra -Werror -O2`); `liberan_native.so`, `eran-sys`, INI config, and shared X11/Cairo/Pango widget toolkit |
+| Eran Task Manager (`native/apps/taskmgr.c`) | **VM Tested** | Pure C11 `eran-task-manager`; `/proc` & `statvfs` metrics, delta CPU, filter/sort/signal guard verified offscreen and in installed UEFI QEMU boot |
+| Eran Device Manager (`native/apps/devmgr.c`) | **VM Tested** | Pure C11 `eran-device-manager`; 7 live hardware sections + `lspci`/`ip`/`xrandr` + report export verified offscreen and in QEMU |
+| Eran Calculator (`native/apps/calc.c`) | **VM Tested** | Pure C11 `eran-calculator`; recursive-descent parser (`eran_calc_eval`) clicked `7 × 6 = 42` in QEMU |
+| Eran Assistant (`native/apps/assistant.c`) | **VM Tested** | Pure C11 `eran-ai`; live `/proc`/`/sys`/`ip` diagnostics and Storage optical drive query verified in QEMU |
+| Eran Updater & Recovery (`native/apps/updater.c`) | **VM Tested** | Pure C11 `eran-updater`; unclipped Packages & Recovery tabs, `/etc/eran-packages.txt`, threaded HTTPS `curl` check, user repair & support bundle verified in QEMU |
+| Eran OS Installer (`native/apps/installer.c`, `eran-install-run.c`, `init-disk`, `init-installed`) | **VM Tested** | Pure C11 `eran-installer`; target disk eligibility guards, GPT + `grub-bios-setup` + `BOOTX64.EFI` install, UEFI & Legacy BIOS boots + `ext4` `persist.txt` verified in QEMU |
+| Full Debian 13 Live-Build (`build.sh`, `system/packages`) | **Blocked** (local `sudo`) | `bash tests/full-stage` passes with staged C binaries; `lb build` requires root + Debian 13 VM or GitHub Actions (`eran-2.yml`) |
 | Audio, Wi-Fi, Bluetooth, Browser, Store | **Planned** (RAM) / **Implemented** in staging (`system/packages`) | Configured in Debian 13 `system/packages`; omitted from compact RAM edition |
 
-## Milestone 7
+## Milestone 8 & 9 — Pure C11 Architecture (`native/`)
 
-- **Build Verified** — compact image with Text Editor launcher, XKB layout controls, Noto Devanagari fonts, isolated installer startup and disk eligibility checks. The ISO checksum passed.
-- **Implemented** — QMP keyboard and tablet tests, portable offscreen process assertion, temporary VM storage and offline installation checks.
-- **VM Tested** — live mouse and keyboard testing, Calculator, Device Manager, Photos, Updater, Assistant, installer rescan and Text Editor. Booted the newly installed disk under UEFI and BIOS and found `persist.txt` on the second boot.
-- **Build Verified** — Debian staging only. Six native app launchers and executable links validated. Full privileged image build remains blocked.
-- **VM Tested** — English / Hindi XKB selection with Alt+Shift switching in both directions. A separate live Task Manager run populated the process table.
-- **VM Tested** — four offline checks passed on the rebuilt image. [Boot evidence](documentation/milestone-7/boot.log) and [interaction evidence](documentation/milestone-7/frames.log) are saved outside the build cache.
+- **Implemented** — End-to-end pure C11 stack compiled with `gcc 15.2.0` (`-std=c11 -Wall -Wextra -Werror -O2`): build/fetch/manifest/theme tools (`native/tools/*.c`), shared X11/Cairo/Pango/`librsvg`/INI toolkit (`native/ui/eran_ui.c`, `native/ui/eran_cfg.c`), `/proc` & `/sys` system engine (`native/eran_*.c`), desktop shell (`native/desktop/eran_desktop.c`), 8 GUI apps (`native/apps/*.c`), and offscreen + QMP VM test suites (`native/tests/*.c`) with POSIX `sh` wrappers.
+- **Build Verified** — `make check-source tools test` (all 9 suites in `./build/bin/test_c_apps`), `bash tests/full-stage`, `eran-gallery` SVG asset sheet, and `dist/Eran-OS-2.0-Afterglow-amd64.iso` (`102 MiB`, `238,458` initrd cpio blocks, SHA-256 `88cb16b24c4f93e6dfc50883084797cdb05646963e001423e63fad9db8ce8796`).
+- **VM Tested** — Pure-C QMP harnesses `verify_vm --offline` and `ui_vm` verified boot, disk install, UEFI & Legacy BIOS persistence (`persist.txt`), Task Manager process grid, Calculator, Device Manager, Photos, unclipped Updater & Recovery tabs, Assistant, Installer disk guards, Text Editor, and XKB English/Hindi `Alt+Shift` switching in QEMU.

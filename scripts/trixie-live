@@ -27,7 +27,7 @@ fi
 if [[ ! -e $stage/bootstrap.ok ]]; then
     scripts/trixie-plan
     scripts/trixie-fetch
-    (cd "$base/build-tools" && python3 ../../../scripts/fetch debootstrap)
+    (cd "$base/build-tools" && sh ../../../scripts/fetch debootstrap)
     [[ ! -e $stage/root ]] || { echo "Inspect partial bootstrap at $stage/root"; exit 1; }
     step bootstrap
 fi

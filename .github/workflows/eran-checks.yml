@@ -16,7 +16,7 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pyqt5 python3-pyqt5.qtsvg python3-gi gir1.2-glib-2.0 python3-pil grub-common fonts-dejavu-core desktop-file-utils
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libx11-dev libcairo2-dev libpango1.0-dev librsvg2-dev libpng-dev libjpeg-dev libfreetype6-dev grub-common fonts-dejavu-core desktop-file-utils xvfb
       - name: Validate, compile and test
         run: |
           make check-source desktop applications

@@ -1,0 +1,4 @@
+libx11-dev x11proto-dev libxcb1-dev libxrender-dev libxext-dev libxau-dev libxdmcp-dev
+libcairo2-dev libpixman-1-dev libpng-dev zlib1g-dev libfreetype-dev libfontconfig-dev
+libpango1.0-dev libgio-2.0-dev libharfbuzz-dev libfribidi-dev libthai-dev libpcre2-dev
+librsvg2-dev libgdk-pixbuf-2.0-dev libjpeg-dev libjpeg-turbo8-dev

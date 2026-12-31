@@ -1,4 +1,5 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-exec /usr/bin/python3 desktop/eran.py
+test -x build/bin/eran-desktop || make -s desktop
+exec ./build/bin/eran-desktop "$@"
