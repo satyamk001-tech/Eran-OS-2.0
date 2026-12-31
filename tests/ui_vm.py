@@ -41,7 +41,10 @@ class VM:
 
     def key(self,*keys):
         for name in keys:
-            self.call('human-monitor-command',**{'command-line':'sendkey '+name+' 65'})
+            parts=name.split('-')
+            evs=[dict(type='key',data=dict(down=True,key=dict(type='qcode',data=k))) for k in parts]
+            evs+=[dict(type='key',data=dict(down=False,key=dict(type='qcode',data=k))) for k in reversed(parts)]
+            self.call('input-send-event',events=evs)
             time.sleep(.18)
 
     def click(self,x,y):
@@ -54,12 +57,18 @@ class VM:
 
     def snap(self,name):
         path=OUT/(name+'.png')
+        path.unlink(missing_ok=True)
         self.call('screendump',filename=str(path),format='png')
+        for _ in range(40):
+            try:
+                with Image.open(path) as im: return im.convert('RGB')
+            except (FileNotFoundError,SyntaxError,EOFError,OSError):
+                time.sleep(.05)
         with Image.open(path) as im: return im.convert('RGB')
 
     def launch(self,query):
         self.key('meta_l-spc')
-        time.sleep(1.7)
+        time.sleep(2.2)
         self.key(*query,'ret')
 
     def close(self):
@@ -118,7 +127,7 @@ def run(vm):
     time.sleep(3)
     expect(vm,'zoom')
     vm.key('alt-f4')
-    time.sleep(1.5)
+    time.sleep(2.5)
     vm.launch('updater')
     x,y=expect(vm,'updater')
     time.sleep(1)
@@ -126,27 +135,27 @@ def run(vm):
     time.sleep(2)
     expect(vm,'repair')
     vm.key('alt-f4')
-    time.sleep(1.5)
+    time.sleep(2.5)
     vm.launch('assistant')
     x,y=expect(vm,'assistant')
     vm.click(x+373,y+79)
     expect(vm,'storage')
     vm.key('alt-f4')
-    time.sleep(1.5)
+    time.sleep(2.5)
     vm.launch('install')
     x,y=expect(vm,'install')
     vm.click(x+475,y+12)
     time.sleep(1)
     expect(vm,'install','rescan')
     vm.key('alt-f4')
-    time.sleep(2)
+    time.sleep(2.5)
     vm.launch('editor')
     time.sleep(12)
     vm.key(*'afterglow')
     time.sleep(1)
     expect(vm,'editor')
     vm.key('ctrl-z','alt-f4')
-    time.sleep(1)
+    time.sleep(2.0)
     vm.launch('keyboard')
     time.sleep(3)
     expect(vm,'keyboard')

@@ -36,6 +36,14 @@
   4. **Live ISO Legacy BIOS Boot**:
      - SeaBIOS booted ISO -> `ERAN_INIT` -> `ERAN_EDE 1000`.
 
+## Native C Engine Integration · 31 December 2026
+
+- **ISO Build & SHA-256 (`make iso`)**: **Build Verified** — `dist/Eran-OS-2.0-Afterglow-amd64.iso` (`73,411` sectors, SHA256 `814a71f91b1dcec4247865db280d0a168c1a3ece95101bc16a192cc9ab282684`, `sha256sum -c` OK) bundling `liberan_native.so` and `/usr/bin/eran-sys` compiled with `gcc 15.2.0` (`-Wall -Wextra -Werror -O2`).
+- **Source & Offscreen Suites (`make check-source desktop applications test`)**: **PASS** — `test_guards.py` (3/3), `test.py`, and `tests/test_apps.py` (including `eran_calc_eval` C parser edge cases and `native/eran-sys` CLI `calc`/`mem`/`ps`/`devices`, 277 live processes, 7 live hardware sections).
+- **Debian Staging (`bash tests/full-stage`)**: **PASS** — staged `eran_native.py`, `liberan_native.so`, `eran-sys`, and validated all 6 desktop launchers.
+- **Offline Virtual Disk Suite (`make test-vm-offline`)**: **PASS** — live ISO install, installed UEFI boot (`ERAN_INSTALLED` & `ERAN_EDE`), Task Manager metrics & process grid rendered via native C `/proc` scanner, Legacy BIOS boot + `ext4` cross-reboot persistence, and live ISO BIOS boot.
+- **Diskless Live UI Suite (`make test-ui`)**: **PASS** — all 16 marker checks passed in QEMU BIOS (`calc`, `result` 42, `device`, `switch`, `back`, `pci`, `photos`, `zoom`, `updater`, `repair`, `assistant`, `storage`, `install`, `rescan`, `editor`, `keyboard`).
+
 ## Milestone 7 · 31 December 2026
 
 Build host Ubuntu 26.04 x86_64, QEMU TCG, no KVM. The compact image uses the Ubuntu 7.0.0-56-generic kernel. SHA-256 is `851131b79423691f619b2914b0a9a8905d167ef66bc53f14bcc43c2ab864459d`.

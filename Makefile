@@ -1,7 +1,10 @@
 SHELL := /bin/bash
-.PHONY: all help dependencies configure kernel bootloader desktop applications rootfs iso test test-vm run run-uefi clean release
+.PHONY: all help dependencies configure kernel bootloader native desktop applications rootfs iso test test-vm run run-uefi clean release
 
 PYTHON ?= /usr/bin/python3
+CC ?= gcc
+CFLAGS ?= -Wall -Wextra -Werror -O2
+NATIVE_SRCS := native/eran_util.c native/eran_calc.c native/eran_sysmon.c native/eran_devmgr.c
 TOOLS_PY := $(CURDIR)/build/tools/usr/lib/python3/dist-packages
 TOOLS_LIB := $(CURDIR)/build/tools/usr/lib/x86_64-linux-gnu
 QT_PLUGINS := /usr/lib/x86_64-linux-gnu/qt5/plugins
@@ -41,10 +44,14 @@ kernel:
 bootloader:
 	test -f boot/grub.cfg && test -f scripts/efi
 
+native:
+	$(CC) $(CFLAGS) -fPIC -shared $(NATIVE_SRCS) -lm -o native/liberan_native.so
+	$(CC) $(CFLAGS) native/eran_cli.c $(NATIVE_SRCS) -lm -o native/eran-sys
+
 desktop:
 	$(PYTHON) -m py_compile desktop/eran.py desktop/files.py
 
-applications:
+applications: native
 	$(PYTHON) -m py_compile desktop/files.py $$(find applications -name '*.py' 2>/dev/null)
 
 rootfs: iso
@@ -52,7 +59,7 @@ rootfs: iso
 iso:
 	bash build-eran.sh
 
-test:
+test: native
 	$(PYTHON) tests/test_guards.py
 	PYTHONPATH="$(TOOLS_PY)" LD_LIBRARY_PATH="$(TOOLS_LIB)" QT_QPA_PLATFORM_PLUGIN_PATH="$(QT_PLUGINS)" $(PYTHON) test.py
 	PYTHONPATH="$(TOOLS_PY)" LD_LIBRARY_PATH="$(TOOLS_LIB)" QT_QPA_PLATFORM_PLUGIN_PATH="$(QT_PLUGINS)" $(PYTHON) tests/test_apps.py
@@ -67,7 +74,7 @@ run-uefi:
 	./tests/vm uefi
 
 clean:
-	rm -rf build/root build/iso build/grub build/kernel build/bootx64.efi build/efi.img build/libs build/*.log build/*.sock build/*.png out
+	rm -rf build/root build/iso build/grub build/kernel build/bootx64.efi build/efi.img build/libs build/*.log build/*.sock build/*.png out native/*.so native/eran-sys
 
 release: test iso
 	cd dist && sha256sum -c Eran-OS-2.0-Afterglow-amd64.iso.sha256
@@ -87,7 +94,7 @@ check-source:
 	grub-script-check boot/trixie.cfg
 	grub-script-check boot/trixie-efi.cfg
 	$(PYTHON) -m py_compile tests/*.py scripts/fetch scripts/manifest scripts/trixie-fetch
-	gcc -Wall -Wextra -Werror -fsyntax-only applications/eran-installer/eran-install-run.c
+	$(CC) $(CFLAGS) -fsyntax-only applications/eran-installer/eran-install-run.c native/*.c
 
 .PHONY: test-keyboard
 test-keyboard:

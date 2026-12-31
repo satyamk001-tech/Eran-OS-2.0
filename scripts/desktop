@@ -14,6 +14,13 @@ ln -s mke2fs "$r/usr/sbin/mkfs.ext4"
 cp -aL --parents /usr/share/fonts/truetype/noto/NotoSansDevanagari-{Regular,Bold}.ttf /usr/share/misc/pci.ids /usr/lib/python3.14 "$p/gi" /usr/share/{X11,fonts/truetype/dejavu,fonts/X11/misc,terminfo/x} /usr/lib/xorg /usr/lib/$a/girepository-1.0/{GObject,GLib,Gio,GModule,GioUnix,GLibUnix}-2.0.typelib /usr/lib/$a/qt5/plugins/{platforms/libqxcb.so,imageformats,iconengines} "$r/"
 cp build/tools/usr/lib/xorg/modules/input/evdev_drv.so "$r/usr/lib/xorg/modules/input/"
 cp build/tools$p/PyQt5/{__init__.py,sip.*so,Qt{Core,Gui,Widgets,Svg}.abi3.so} "$r$p/PyQt5/"
+if command -v gcc >/dev/null; then
+    gcc -Wall -Wextra -Werror -O2 -fPIC -shared native/eran_util.c native/eran_calc.c native/eran_sysmon.c native/eran_devmgr.c -lm -o "$r/usr/lib/$a/liberan_native.so"
+    gcc -Wall -Wextra -Werror -O2 native/eran_cli.c native/eran_util.c native/eran_calc.c native/eran_sysmon.c native/eran_devmgr.c -lm -o "$r/usr/bin/eran-sys"
+else
+    echo "Native C engine requires GCC" >&2
+    exit 1
+fi
 find "$r" -name __pycache__ -type d -prune -exec rm -rf {} +
 rm -rf "$r"/usr/lib/xorg/modules/{extensions,input/{wacom,inputtest}*,drivers/{amdgpu,ati,intel,nouveau,qxl,radeon}*}
 export LD_LIBRARY_PATH=build/tools/usr/lib/$a

@@ -5,9 +5,14 @@ set -euo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
 root=${1:?staging root}
 [[ $root == config/includes.chroot && -d $root/usr/share/eran ]]
-install -d "$root/usr/share/applications" "$root/usr/bin"
+install -d "$root/usr/share/applications" "$root/usr/bin" "$root/usr/share/eran/native"
 install -m755 "$src/desktop/files.py" "$root/usr/share/eran/files.py"
 ln -s ../share/eran/files.py "$root/usr/bin/eran-files"
+install -Dm644 "$src/applications/eran_native.py" "$root/usr/share/eran/applications/eran_native.py"
+if command -v gcc >/dev/null; then
+    gcc -Wall -Wextra -Werror -O2 -fPIC -shared "$src/native/eran_util.c" "$src/native/eran_calc.c" "$src/native/eran_sysmon.c" "$src/native/eran_devmgr.c" -lm -o "$root/usr/share/eran/native/liberan_native.so"
+    gcc -Wall -Wextra -Werror -O2 "$src/native/eran_cli.c" "$src/native/eran_util.c" "$src/native/eran_calc.c" "$src/native/eran_sysmon.c" "$src/native/eran_devmgr.c" -lm -o "$root/usr/bin/eran-sys"
+fi
 for app in task-manager device-manager calculator photos; do
     name=${app//-/_}
     path="applications/eran-$app/$name.py"

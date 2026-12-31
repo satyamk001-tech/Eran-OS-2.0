@@ -111,18 +111,38 @@ def test_device_manager():
 def test_calculator():
     assert calculator.safe_eval('2 + 3 * 4') == 14
     assert calculator.safe_eval('sqrt(16) + 2^3') == 12
+    assert calculator.safe_eval('2^3^2') == 512
+    assert calculator.safe_eval('-2^2') == -4
+    assert calculator.safe_eval('2^-1') == 0.5
     assert round(calculator.safe_eval('sin(90)'), 6) == 1.0
-    try:
-        calculator.safe_eval('__import__("os")')
-        raise AssertionError('Unsafe eval allowed')
-    except ValueError:
-        pass
+    assert round(calculator.safe_eval('cos(0) + log(100)'), 6) == 3.0
+    for bad in ('__import__("os")', '1 / 0', 'sqrt(-1)'):
+        try:
+            calculator.safe_eval(bad)
+            raise AssertionError(f'Unsafe or invalid eval allowed: {bad}')
+        except ValueError:
+            pass
     c = calculator.Calculator()
     for tok in ('7', '×', '6', '='):
         c.press(tok)
     assert c.display.text() == '42'
     c.close()
-    print('PASS: Eran Calculator (AST eval & UI)')
+    print('PASS: Eran Calculator (C parser & UI)')
+
+
+def test_native_cli():
+    import subprocess
+    cli = ROOT / 'native/eran-sys'
+    assert cli.exists()
+    out = subprocess.check_output([str(cli), 'calc', '2 + 3 * 4'], text=True).strip()
+    assert out == '14'
+    mem = subprocess.check_output([str(cli), 'mem'], text=True)
+    assert 'RAM:' in mem
+    ps = subprocess.check_output([str(cli), 'ps'], text=True)
+    assert str(os.getpid()) in ps
+    devs = subprocess.check_output([str(cli), 'devices'], text=True)
+    assert '=== System & CPU ===' in devs
+    print('PASS: Native C CLI (eran-sys calc/mem/ps/devices)')
 
 
 def test_installer_helpers():
@@ -192,6 +212,7 @@ if __name__ == '__main__':
     test_task_manager()
     test_device_manager()
     test_calculator()
+    test_native_cli()
     test_eran_ai()
     test_updater_and_photos()
     test_installer_helpers()

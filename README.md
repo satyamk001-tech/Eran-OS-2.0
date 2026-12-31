@@ -143,6 +143,7 @@ For detailed verification logs, see [TEST_RESULTS.md](TEST_RESULTS.md) and `docu
 ├── documentation/        # Upstream CI notes, requirements spec, and Milestone 7 test evidence
 ├── initramfs/            # Early-boot live init, disk stage-1 init, and installed /sbin/init
 ├── kernel/               # Kernel version and package hash configuration
+├── native/               # Native C engine (liberan_native.so + eran-sys CLI) for Calculator, Task Manager & Device Manager
 ├── scripts/              # Rootless package fetcher, module/desktop stagers, EFI & Debian Trixie helpers
 ├── system/               # Xorg/JWM session scripts, packages lists, and desktop entries
 ├── tests/                # Offscreen unit/GUI tests, guard tests, QMP VM automation, and frame markers

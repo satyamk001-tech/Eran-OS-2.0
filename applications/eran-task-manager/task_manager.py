@@ -1,19 +1,20 @@
 #!/usr/bin/python3
 """Eran Task Manager — Real-time Linux process, CPU, memory, and network monitor."""
 import os
-import pwd
 import signal
 import sys
 import time
-import shutil
 from pathlib import Path
 from PyQt5.QtCore import Qt, QTimer
-from PyQt5.QtGui import QIcon, QColor
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QTabWidget,
     QHeaderView, QProgressBar, QMessageBox, QFrame, QAbstractItemView
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import eran_native
 
 STYLE = """
 QMainWindow, QWidget { background: #141728; color: #f5f6ff; font-family: "Inter", "DejaVu Sans"; font-size: 13px; }
@@ -37,43 +38,18 @@ QTabBar::tab:selected { background: #da542a; color: #ffffff; }
 
 
 def read_cpu_times():
-    """Return (total_jiffies, idle_jiffies) from /proc/stat."""
-    line = Path('/proc/stat').read_text().splitlines()[0]
-    parts = [int(x) for x in line.split()[1:]]
-    idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
-    return sum(parts), idle
+    """Return (total_jiffies, idle_jiffies) from native /proc/stat reader."""
+    return eran_native.read_cpu_times()
 
 
 def read_meminfo():
-    """Return dictionary of /proc/meminfo values in KiB."""
-    data = {}
-    for line in Path('/proc/meminfo').read_text().splitlines():
-        if ':' not in line:
-            continue
-        k, v = line.split(':', 1)
-        num = v.strip().split()[0]
-        if num.isdigit():
-            data[k] = int(num)
-    return data
+    """Return dictionary of /proc/meminfo values in KiB via native C reader."""
+    return eran_native.read_meminfo()
 
 
 def read_net_bytes():
-    """Return (rx_bytes, tx_bytes, per_iface_list) from /proc/net/dev."""
-    rx_total = tx_total = 0
-    ifaces = []
-    for line in Path('/proc/net/dev').read_text().splitlines()[2:]:
-        if ':' not in line:
-            continue
-        iface, rest = line.split(':', 1)
-        iface = iface.strip()
-        cols = rest.split()
-        if len(cols) >= 9:
-            rx, tx = int(cols[0]), int(cols[8])
-            ifaces.append((iface, rx, tx))
-            if iface != 'lo':
-                rx_total += rx
-                tx_total += tx
-    return rx_total, tx_total, ifaces
+    """Return (rx_bytes, tx_bytes, per_iface_list) via native C reader."""
+    return eran_native.read_net_bytes()
 
 
 def fmt_bytes(n):
@@ -213,12 +189,6 @@ class TaskManager(QMainWindow):
             lay.addWidget(bar)
         return v, bar, f
 
-    def _uid_name(self, uid):
-        try:
-            return pwd.getpwuid(uid).pw_name
-        except KeyError:
-            return str(uid)
-
     def refresh(self):
         # CPU
         cur_cpu = read_cpu_times()
@@ -248,37 +218,15 @@ class TaskManager(QMainWindow):
         self.net_val.setText(f'↓ {fmt_bytes(rx_rate)}/s  ↑ {fmt_bytes(tx_rate)}/s')
 
         # Uptime & load
-        up_sec = float(Path('/proc/uptime').read_text().split()[0])
-        load1 = Path('/proc/loadavg').read_text().split()[0]
+        up_sec, load1 = eran_native.read_uptime()
         self.sys_val.setText(f'Up {fmt_uptime(up_sec)} · Load {load1}')
 
-        # Processes
+        # Processes (native C /proc scanner)
         selected_pid = self._selected_pid()
-        procs = []
-        new_proc_cpu = {}
         ncpu = max(1, os.cpu_count() or 1)
-        for entry in Path('/proc').iterdir():
-            if not entry.name.isdigit():
-                continue
-            pid = int(entry.name)
-            try:
-                stat_txt = (entry / 'stat').read_text()
-                rparen = stat_txt.rfind(')')
-                name = stat_txt[stat_txt.find('(') + 1:rparen]
-                fields = stat_txt[rparen + 2:].split()
-                state = fields[0]
-                proc_jiffies = int(fields[11]) + int(fields[12])
-                rss_pages = int(fields[21])
-                uid = entry.stat().st_uid
-                cmd = (entry / 'cmdline').read_bytes().replace(b'\x00', b' ').decode('utf-8', 'replace').strip()
-            except (OSError, ValueError, IndexError):
-                continue
-            new_proc_cpu[pid] = proc_jiffies
-            prev_j = self.prev_proc_cpu.get(pid)
-            p_cpu = 0.0 if prev_j is None else max(0.0, 100.0 * ncpu * (proc_jiffies - prev_j) / d_total)
-            rss_kib = rss_pages * self.page_kb
-            procs.append((pid, cmd or name, self._uid_name(uid), state, p_cpu, rss_kib))
-        self.prev_proc_cpu = new_proc_cpu
+        procs, self.prev_proc_cpu = eran_native.scan_procs(
+            d_total, self.prev_proc_cpu, ncpu, self.page_kb
+        )
 
         sorting = self.table.isSortingEnabled()
         self.table.setSortingEnabled(False)
@@ -306,20 +254,8 @@ class TaskManager(QMainWindow):
         ]
         for iface, rxb, txb in ifaces:
             rows.append((f'Net: {iface}', f'RX {fmt_bytes(rxb)}', f'TX {fmt_bytes(txb)}'))
-        seen_mounts = set()
-        for line in Path('/proc/mounts').read_text().splitlines():
-            parts = line.split()
-            if len(parts) < 3 or parts[1] in seen_mounts:
-                continue
-            dev, mnt, fstype = parts[0], parts[1], parts[2]
-            if fstype in ('proc', 'sysfs', 'devpts', 'cgroup', 'cgroup2', 'pstore', 'securityfs', 'efivarfs', 'debugfs', 'tracefs', 'configfs', 'fusectl'):
-                continue
-            seen_mounts.add(mnt)
-            try:
-                du = shutil.disk_usage(mnt)
-                rows.append((f'Mount: {mnt}', f'{du.used / 2**20:.0f} / {du.total / 2**20:.0f} MiB', f'{dev} ({fstype})'))
-            except OSError:
-                continue
+        for mnt, used_b, total_b, dev, fstype in eran_native.scan_mounts():
+            rows.append((f'Mount: {mnt}', f'{used_b / 2**20:.0f} / {total_b / 2**20:.0f} MiB', f'{dev} ({fstype})'))
         self.res_table.setRowCount(len(rows))
         for i, (k, v, d) in enumerate(rows):
             self.res_table.setItem(i, 0, QTableWidgetItem(k))
@@ -327,12 +263,9 @@ class TaskManager(QMainWindow):
             self.res_table.setItem(i, 2, QTableWidgetItem(d))
 
     def _cpu_model(self):
-        try:
-            for line in Path('/proc/cpuinfo').read_text().splitlines():
-                if line.startswith('model name'):
-                    return line.split(':', 1)[1].strip()
-        except OSError:
-            pass
+        for line in eran_native.collect_device_text('system_cpu').splitlines():
+            if line.startswith('CPU Model'):
+                return line.split(':', 1)[1].strip()
         return 'x86_64 processor'
 
     def _selected_pid(self):

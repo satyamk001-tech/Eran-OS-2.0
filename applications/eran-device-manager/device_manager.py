@@ -1,7 +1,5 @@
 #!/usr/bin/python3
 """Eran Device Manager — Real Linux hardware & driver diagnostics."""
-import os
-import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +9,9 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QListWidget, QPlainTextEdit, QPushButton, QLabel, QFileDialog, QMessageBox
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import eran_native
 
 STYLE = """
 QMainWindow, QWidget { background: #141728; color: #f5f6ff; font-family: "Inter", "DejaVu Sans"; font-size: 13px; }
@@ -41,114 +42,30 @@ def run_cmd(*args):
 
 
 def collect_sections():
-    sections = []
-
-    # 1. System & CPU
-    sys_lines = [
-        f'Hostname     : {platform.node()}',
-        f'Kernel       : {platform.release()} ({platform.version()})',
-        f'Architecture : {platform.machine()}',
+    """Collect 7 live hardware sections using native C /sys+/proc readers."""
+    sections = [
+        ('System & CPU', eran_native.collect_device_text('system_cpu')),
+        ('PCI Devices', run_cmd('lspci', '-nnk') or run_cmd('lspci') or eran_native.collect_device_text('pci_sysfs')),
+        ('USB Devices', eran_native.collect_device_text('usb')),
+        ('Storage & Drives', eran_native.collect_device_text('storage')),
     ]
-    dmi = Path('/sys/class/dmi/id')
-    if dmi.exists():
-        for field in ('sys_vendor', 'product_name', 'bios_vendor', 'bios_version', 'board_name'):
-            val = read_text(dmi / field)
-            if val:
-                sys_lines.append(f'{field:13s}: {val}')
-    cpu_lines = read_text('/proc/cpuinfo').splitlines()
-    models = [l.split(':', 1)[1].strip() for l in cpu_lines if l.startswith('model name')]
-    if models:
-        sys_lines.append(f'CPU Model    : {models[0]}')
-        sys_lines.append(f'CPU Cores    : {len(models)}')
-    mem = {}
-    for l in read_text('/proc/meminfo').splitlines():
-        if ':' in l:
-            k, v = l.split(':', 1)
-            mem[k] = v.strip()
-    if 'MemTotal' in mem:
-        sys_lines.append(f'Memory Total : {mem["MemTotal"]} (Available: {mem.get("MemAvailable", "?")})')
-    sections.append(('System & CPU', '\n'.join(sys_lines)))
 
-    # 2. PCI Devices
-    pci_text = run_cmd('lspci', '-nnk') or run_cmd('lspci')
-    if not pci_text:
-        pci_rows = []
-        for dev in sorted(Path('/sys/bus/pci/devices').glob('*')):
-            ven = read_text(dev / 'vendor')
-            did = read_text(dev / 'device')
-            cls = read_text(dev / 'class')
-            drv = (dev / 'driver').resolve().name if (dev / 'driver').is_symlink() else 'none'
-            pci_rows.append(f'{dev.name}  vendor={ven} device={did} class={cls} driver={drv}')
-        pci_text = '\n'.join(pci_rows) or 'No PCI devices visible.'
-    sections.append(('PCI Devices', pci_text))
-
-    # 3. USB Devices
-    usb_rows = []
-    for dev in sorted(Path('/sys/bus/usb/devices').glob('*')):
-        if not (dev / 'idVendor').exists():
-            continue
-        vid = read_text(dev / 'idVendor')
-        pid = read_text(dev / 'idProduct')
-        mfg = read_text(dev / 'manufacturer')
-        prod = read_text(dev / 'product')
-        spd = read_text(dev / 'speed')
-        usb_rows.append(f'{dev.name:10s} {vid}:{pid}  {mfg} {prod} ({spd} Mbps)'.strip())
-    sections.append(('USB Devices', '\n'.join(usb_rows) or 'No USB devices detected.'))
-
-    # 4. Storage & Partitions
-    blk_rows = []
-    for dev in sorted(Path('/sys/block').glob('*')):
-        sectors = read_text(dev / 'size', '0')
-        bytes_sz = int(sectors) * 512 if sectors.isdigit() else 0
-        mib = bytes_sz / (1024 ** 2)
-        model = read_text(dev / 'device/model') or read_text(dev / 'device/name') or 'Virtual/Block'
-        rem = 'removable' if read_text(dev / 'removable') == '1' else 'fixed'
-        ro = 'RO' if read_text(dev / 'ro') == '1' else 'RW'
-        blk_rows.append(f'/dev/{dev.name:10s} {mib:8.1f} MiB  [{rem}, {ro}]  {model}')
-    parts = read_text('/proc/partitions')
-    storage_text = ('Block Devices:\n' + ('\n'.join(blk_rows) or 'None') +
-                    '\n\nKernel Partitions (/proc/partitions):\n' + (parts or 'None'))
-    sections.append(('Storage & Drives', storage_text))
-
-    # 5. Network Interfaces
-    net_rows = []
-    for iface in sorted(Path('/sys/class/net').glob('*')):
-        mac = read_text(iface / 'address')
-        state = read_text(iface / 'operstate')
-        mtu = read_text(iface / 'mtu')
-        drv = (iface / 'device/driver').resolve().name if (iface / 'device/driver').is_symlink() else 'virtual/built-in'
-        net_rows.append(f'{iface.name:12s} state={state:8s} mac={mac} mtu={mtu} driver={drv}')
+    net_text = eran_native.collect_device_text('net_sys') or 'No network interfaces.'
     ip_out = run_cmd('ip', '-o', 'addr', 'show')
     dns_out = read_text('/etc/resolv.conf')
-    net_text = '\n'.join(net_rows) or 'No network interfaces.'
     if ip_out:
         net_text += '\n\nAddresses (ip -o addr show):\n' + ip_out
     if dns_out:
         net_text += '\n\nDNS (/etc/resolv.conf):\n' + dns_out
     sections.append(('Network Adapters', net_text))
 
-    # 6. Display & Input
-    disp_rows = []
-    for drm in sorted(Path('/sys/class/drm').glob('card*-*')):
-        status = read_text(drm / 'status', 'unknown')
-        modes = ', '.join(read_text(drm / 'modes').splitlines()[:6])
-        disp_rows.append(f'{drm.name}: status={status} modes=[{modes}]')
+    disp_text = eran_native.collect_device_text('drm_input')
     xrandr_out = run_cmd('xrandr', '--query')
-    inp_rows = []
-    for ev in sorted(Path('/sys/class/input').glob('event*')):
-        name = read_text(ev / 'device/name')
-        if name:
-            inp_rows.append(f'/dev/input/{ev.name}: {name}')
-    disp_text = ('DRM Connectors:\n' + ('\n'.join(disp_rows) or 'None') +
-                 '\n\nInput Devices:\n' + ('\n'.join(inp_rows) or 'None'))
     if xrandr_out:
         disp_text += '\n\nXorg Display (xrandr):\n' + xrandr_out
     sections.append(('Display & Input', disp_text))
 
-    # 7. Kernel Modules
-    mods = read_text('/proc/modules') or 'No loadable kernel modules currently loaded.'
-    sections.append(('Kernel Modules', mods))
-
+    sections.append(('Kernel Modules', eran_native.collect_device_text('modules')))
     return sections
 
 

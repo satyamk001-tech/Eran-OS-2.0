@@ -11,9 +11,10 @@ Status legend: `Planned` | `In Progress` | `Implemented` | `Build Verified` | `V
 | EDE Desktop Shell (`desktop/eran.py`, `system/jwm.xml`, `system/start-ede`) | **VM Tested** | Offscreen `test.py` passes; dynamic UID 1000 lookup, global `Super+Space`/`Super+A`, `xrandr` display readout/switching |
 | Eran Files + This PC + Eran Trash (`desktop/files.py`) | **VM Tested** | Offscreen tests pass; live VM launch verified; This PC, Trash restore/empty, copy/cut/paste/rename/properties, opens images in `eran-photos` |
 | Eran Photos (`applications/eran-photos/photos.py`) | **VM Tested** | Opened Afterglow and zoomed to 80%. |
-| Eran Task Manager (`applications/eran-task-manager/task_manager.py`) | **VM Tested** | Offscreen tests pass; launched via `Super+Space` on installed disk VM (`build/test-installed-disk.png`) |
-| Eran Device Manager (`applications/eran-device-manager/device_manager.py`) | **VM Tested** | Selected the PCI inventory in the live desktop. |
-| Eran Calculator (`applications/eran-calculator/calculator.py`) | **VM Tested** | Clicked 7 × 6 and verified 42. |
+| Native C Engine (`native/`, `applications/eran_native.py`) | **VM Tested** | Compiled `liberan_native.so` + `eran-sys` CLI (`gcc -Wall -Wextra -Werror -O2`); powers Calculator, Task Manager, and Device Manager |
+| Eran Task Manager (`applications/eran-task-manager/task_manager.py`) | **VM Tested** | Native C `/proc` & `statvfs` scanner (`liberan_native.so`); offscreen tests + installed UEFI VM metrics/grid verified |
+| Eran Device Manager (`applications/eran-device-manager/device_manager.py`) | **VM Tested** | Native C `/sys` & `/proc` hardware scanner (`liberan_native.so`); selected PCI inventory in live desktop |
+| Eran Calculator (`applications/eran-calculator/calculator.py`) | **VM Tested** | Native C recursive-descent parser (`eran_calc_eval`); clicked `7 × 6` and verified `42` in QEMU |
 | Eran Assistant (`applications/eran-ai/eran_ai.py`) | **VM Tested** | Selected Storage and verified the optical drive report. |
 | Eran Updater & Recovery (`applications/eran-updater/updater.py`) | **VM Tested** | Opened Packages and Recovery. No upgrades performed. |
 | Eran OS Installer (`applications/eran-installer/installer.py`, `init-disk`, `init-installed`) | **VM Tested** | Offscreen GUI+helper tests pass; GPT + `grub-bios-setup` + `BOOTX64.EFI` install + UEFI & Legacy BIOS boots + `tmpfs` `/tmp` & `/run` + `ext4` cross-reboot persistence verified |
