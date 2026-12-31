@@ -12,7 +12,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Test the desktop and build the live image
-        working-directory: Eran-OS-2.0
         run: |
           docker run --rm --privileged -v "$PWD:/src" -w /src debian:trixie bash -ec '
             export DEBIAN_FRONTEND=noninteractive
@@ -26,12 +25,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Eran-OS-2.0-amd64
-          path: Eran-OS-2.0/out/Eran-OS-2.0-amd64.iso*
+          path: out/Eran-OS-2.0-amd64.iso*
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
       - name: Capture a VM boot for review
-        working-directory: Eran-OS-2.0
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86
@@ -40,5 +38,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: VM-screen-for-review
-          path: Eran-OS-2.0/out/boot.png
+          path: out/boot.png
           if-no-files-found: error
