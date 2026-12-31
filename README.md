@@ -19,6 +19,7 @@
 - [Built-in C11 Applications](#built-in-c11-applications)
 - [Desktop Customization & Keyboard Shortcuts](#desktop-customization--keyboard-shortcuts)
 - [Build Editions & ISO Profiles](#build-editions--iso-profiles)
+- [Downloading & Installing the ISO](#downloading--installing-the-iso)
 - [Quick Start (Compact Build)](#quick-start-compact-build)
 - [Complete Makefile Reference](#complete-makefile-reference)
 - [Automated Verification & CI](#automated-verification--ci)
@@ -151,9 +152,65 @@ ERAN OS 2.0 is organized into six tightly scoped layers (see [ARCHITECTURE.md](A
 | Edition / Profile | Entrypoint | Privileges | Firmware & Kernel | Notes & Status |
 |---|---|---|---|---|
 | **Compact RAM + Installer ISO** | `build-eran.sh` / `make iso` | Rootless | BIOS + UEFI (`7.0.0-56-generic`) | **Build Verified & VM Tested** (`~102 MiB` ISO; EDE + 8 C apps + GPT/UEFI/BIOS disk installer; zero Python runtime) |
-| **Debian 13.8 Live-Only Preview** | `make debian-live` (`scripts/trixie-live`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (`862 MiB` live ISO; verified 841 signed Debian packages, GStreamer PTP capabilities, BIOS + UEFI QEMU desktop & Calculator) |
+| **Debian 13.8 Live-Only Preview** | `make debian-live` (`scripts/trixie-live`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (`~913 MiB` live ISO; verified 841 signed Debian packages, GStreamer PTP capabilities, BIOS + UEFI QEMU desktop & Calculator) |
 | **Combined Debian 13.8 Live + Installer** | `make debian-installer` (`scripts/trixie-di`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (live desktop BIOS + UEFI; pressing **I** in GRUB launches graphical Debian Installer with 380 local d-i udebs; automated UEFI install onto 10 GiB in-memory `zstd` `nbdkit` disk + disk-only reboot verified via `make test-debian-install` / `debian_disk_vm`) |
 | **Full Privileged Debian 13 `live-build`** | `sudo bash build.sh` / `.github/workflows/eran-2.yml` | Root (`sudo` / container) | BIOS + UEFI | **Staged & Validated** (`bash tests/full-stage` passes; `system/packages` adds Firefox ESR, VLC, PipeWire, NetworkManager, Bluetooth, `i3lock`, Synaptic; `system/developer.packages` adds C/C++ headers) |
+
+---
+
+## Downloading & Installing the ISO
+
+Prebuilt development ISOs are published on the [GitHub Releases (`v2.0.0-afterglow`)](https://github.com/satyamk001-tech/Eran-OS-2.0/releases/tag/v2.0.0-afterglow) page.
+
+> [!CAUTION]
+> **Disposable VM Only:** Never attach a physical hard drive or install onto a host OS disk. The installer overwrites the selected target disk, and physical hardware has not been tested. See [INSTALL.md](INSTALL.md) and [SECURITY.md](SECURITY.md).
+
+### 1. Choose & Verify an ISO
+
+| ISO File | Size | What It Does |
+|---|---|---|
+| `Eran-OS-2.0-Afterglow-amd64.iso` | `~102 MiB` | Compact C11 RAM live desktop + fast dual-firmware GPT installer (`eran-installer`) |
+| `Eran-OS-2.0-Afterglow-trixie-installer-amd64.iso` | `~1.1 GiB` | Combined Debian 13.8 live desktop + graphical Debian Installer (`Install Eran OS 2.0`) |
+| `Eran-OS-2.0-Afterglow-trixie-live-amd64.iso` | `~913 MiB` | Debian 13.8 live-only session (no disk installer included) |
+
+Download the `.iso` and its matching `.sha256` file from [Releases](https://github.com/satyamk001-tech/Eran-OS-2.0/releases/tag/v2.0.0-afterglow) and verify integrity before booting:
+
+```bash
+sha256sum -c Eran-OS-2.0-Afterglow-amd64.iso.sha256
+# or for the Debian combined installer ISO:
+sha256sum -c Eran-OS-2.0-Afterglow-trixie-installer-amd64.iso.sha256
+```
+
+### 2. Create a Disposable Virtual Machine (VirtualBox or QEMU)
+
+- **VirtualBox**:
+  1. Create a new VM (`Type: Linux`, `Version: Debian (64-bit)` or `Other Linux (64-bit)`).
+  2. Allocate **2048 MB+ RAM** and **2 vCPUs**.
+  3. Create a **new blank virtual disk** (`.vdi` — at least **2 GiB** for the compact ISO, or **10+ GiB** for the Debian combined installer ISO).
+  4. Under **Settings → System**, either enable **Enable EFI (special OSes only)** for UEFI or leave it unchecked for Legacy BIOS.
+  5. Under **Settings → Storage**, attach your downloaded `.iso` to the Optical Drive, then start the VM.
+- **QEMU** (if built locally in `dist/`):
+  - `make run` (Legacy BIOS) or `make run-uefi` (OVMF UEFI).
+
+### 3. Installing the Compact ISO (`Eran-OS-2.0-Afterglow-amd64.iso`)
+
+1. At the GRUB menu, select **Try Eran OS 2.0 / Afterglow** to boot into the live EDE desktop.
+2. Open **Applications** (or press `Super+Space` / `Ctrl+K`) and launch **Install Eran OS**.
+3. Select the blank target virtual disk (e.g., `/dev/vda` or `/dev/sda`), set a username and hostname, and click **Install Eran OS 2.0**.
+4. The installer creates a dual-firmware GPT layout:
+   - Partition 1: `1 MiB` BIOS Boot partition (`grub-bios-setup` `core.img`)
+   - Partition 2: `64 MiB` FAT32 EFI System Partition (`ERAN_EFI` with `/EFI/BOOT/BOOTX64.EFI`, kernel, stage-1 initrd, `/boot/eran-disk.cfg`)
+   - Partition 3: `ext4` root filesystem (`ERAN_ROOT`)
+5. Power off the VM, detach the `.iso` from the optical drive, and boot from the virtual disk in either **UEFI** or **Legacy BIOS** mode.
+
+*(For automated headless disposable-VM testing with an unpartitioned `/dev/vda` virtio disk, the CLI supports `eran-installer --auto --disk /dev/vda --user eran --hostname eran`, or run `make test-vm-offline`.)*
+
+### 4. Installing the Combined Debian 13.8 ISO (`Eran-OS-2.0-Afterglow-trixie-installer-amd64.iso`)
+
+1. Boot the ISO in **UEFI** or **Legacy BIOS** mode.
+2. The GRUB menu defaults to the live desktop; press **`I`** at the GRUB menu to select **Install Eran OS 2.0 / Debian graphical installer**.
+3. Follow the Debian Installer prompts to partition the blank virtual disk, create your user account, install GRUB, and power off.
+4. Detach the `.iso` and boot from the installed virtual disk. *(Live-only `Eran-OS-2.0-Afterglow-trixie-live-amd64.iso` boots straight into the live desktop and does not contain an installer.)*
 
 ---
 
