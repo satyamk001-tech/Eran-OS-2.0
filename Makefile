@@ -68,6 +68,7 @@ tools:
 	$(CC) -std=c11 $(CFLAGS) native/tools/eran_manifest.c native/tools/eran_sha256.c -o build/bin/eran-manifest
 	$(CC) -std=c11 $(CFLAGS) native/tools/eran_pack_theme.c native/tools/eran_sha256.c -o build/bin/eran-pack-theme
 	$(CC) -std=c11 $(CFLAGS) native/tools/eran_trixie_fetch.c native/tools/eran_sha256.c -pthread -o build/bin/eran-trixie-fetch
+	$(CC) -std=c11 $(CFLAGS) native/tools/eran_monitor.c -o build/bin/eran-monitor
 	$(CC) $(CFLAGS) $(GUI_CFLAGS) native/tools/eran_gallery.c $(UI_SRCS) $(GUI_LIBS) -o build/bin/eran-gallery
 
 desktop:
@@ -125,11 +126,11 @@ test-vm-offline:
 .PHONY: check-source
 check-source:
 	for f in build.sh build-eran.sh scripts/desktop scripts/stage-full-apps scripts/module-index scripts/trixie-{root,configure,live,plan,prepare,pack,iso} tests/vm; do bash -n "$$f" || exit; done
-	for f in initramfs/init* system/start-ede system/eran-session scripts/fetch scripts/manifest scripts/trixie-fetch; do sh -n "$$f" || exit; done
+	for f in initramfs/init* system/start-ede system/eran-session scripts/fetch scripts/manifest scripts/trixie-fetch tests/monitor; do sh -n "$$f" || exit; done
 	grub-script-check boot/grub.cfg
 	grub-script-check boot/trixie.cfg
 	grub-script-check boot/trixie-efi.cfg
-	$(CC) $(CFLAGS) -I$(DEV_INC) -fsyntax-only applications/eran-installer/eran-install-run.c native/*.c native/tools/eran_fetch.c native/tools/eran_manifest.c native/tools/eran_pack_theme.c native/tools/eran_trixie_fetch.c native/tools/eran_sha256.c native/tests/eran_vm.c native/tests/verify_vm_c.c native/tests/ui_vm_c.c
+	$(CC) $(CFLAGS) -I$(DEV_INC) -fsyntax-only applications/eran-installer/eran-install-run.c native/*.c native/tools/eran_fetch.c native/tools/eran_manifest.c native/tools/eran_pack_theme.c native/tools/eran_trixie_fetch.c native/tools/eran_monitor.c native/tools/eran_sha256.c native/tests/eran_vm.c native/tests/verify_vm_c.c native/tests/ui_vm_c.c
 	$(CC) $(CFLAGS) $(GUI_CFLAGS) -fsyntax-only native/ui/*.c native/apps/*.c native/desktop/*.c native/tests/test_c_apps.c native/tools/eran_gallery.c
 
 .PHONY: test-keyboard
