@@ -152,7 +152,7 @@ ERAN OS 2.0 is organized into six tightly scoped layers (see [ARCHITECTURE.md](A
 |---|---|---|---|---|
 | **Compact RAM + Installer ISO** | `build-eran.sh` / `make iso` | Rootless | BIOS + UEFI (`7.0.0-56-generic`) | **Build Verified & VM Tested** (`~102 MiB` ISO; EDE + 8 C apps + GPT/UEFI/BIOS disk installer; zero Python runtime) |
 | **Debian 13.8 Live-Only Preview** | `make debian-live` (`scripts/trixie-live`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (`862 MiB` live ISO; verified 841 signed Debian packages, GStreamer PTP capabilities, BIOS + UEFI QEMU desktop & Calculator) |
-| **Combined Debian 13.8 Live + Installer** | `make debian-installer` (`scripts/trixie-di`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (live desktop BIOS + UEFI; pressing **I** in GRUB launches graphical Debian Installer with 380 local d-i udebs; full target-disk Debian install untested due to workspace disk limits) |
+| **Combined Debian 13.8 Live + Installer** | `make debian-installer` (`scripts/trixie-di`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (live desktop BIOS + UEFI; pressing **I** in GRUB launches graphical Debian Installer with 380 local d-i udebs; automated UEFI install onto 10 GiB in-memory `zstd` `nbdkit` disk + disk-only reboot verified via `make test-debian-install` / `debian_disk_vm`) |
 | **Full Privileged Debian 13 `live-build`** | `sudo bash build.sh` / `.github/workflows/eran-2.yml` | Root (`sudo` / container) | BIOS + UEFI | **Staged & Validated** (`bash tests/full-stage` passes; `system/packages` adds Firefox ESR, VLC, PipeWire, NetworkManager, Bluetooth, `i3lock`, Synaptic; `system/developer.packages` adds C/C++ headers) |
 
 ---
@@ -210,6 +210,7 @@ Build outputs are written to `dist/`:
 | `make debian-installer` / `make probe-installer` | Fetch local Debian Installer udebs (`scripts/trixie-di-fetch`), build combined ISO (`scripts/trixie-di`), and probe graphical installer |
 | `make test-trixie` / `make test-trixie-uefi` | Boot Debian 13.8 live-only ISO in diskless QEMU (BIOS / UEFI) and verify desktop + Calculator |
 | `make test-installer-live` / `make test-installer-live-uefi` | Boot combined Debian ISO live entry in QEMU (BIOS / UEFI) and verify desktop + Calculator |
+| `make test-debian-install` | Run automated UEFI Debian installation onto a 10 GiB in-memory `zstd` `nbdkit` disk + disk-only reboot check (`debian_disk_vm`) |
 | `make test-capabilities` | Verify exact GStreamer PTP helper capabilities, owner, and mode inside both Debian ISOs |
 | `make clean` | Remove transient `build/` and `out/` artifacts while preserving `build/debs` and `build/tools` caches |
 
@@ -225,8 +226,8 @@ Build outputs are written to `dist/`:
 ### Verification Scope
 
 - **Compact ISO**: `make check-source`, `make tools test` (9 offscreen C suites), `bash tests/full-stage`, `make test-vm-offline` (virtual disk install, UEFI & BIOS boot, Task Manager process grid, `persist.txt` persistence), and `make test-ui` (QMP mouse/keyboard + bilingual XKB switching) have all passed on verified builds.
-- **Debian 13.8 Previews**: `make test-capabilities`, `make test-trixie`, `make test-trixie-uefi`, `make test-installer-live`, `make test-installer-live-uefi`, and `make probe-installer` verified live desktop, Calculator, and installer component loading in QEMU.
-- **Not Yet Verified**: Physical bare-metal PCs, USB stick flashing, hardware GPU/audio/Wi-Fi/Bluetooth, and full end-to-end target-disk Debian Installer execution (see [TEST_RESULTS.md](TEST_RESULTS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md)).
+- **Debian 13.8 Previews**: `make test-capabilities`, `make test-trixie`, `make test-trixie-uefi`, `make test-installer-live`, `make test-installer-live-uefi`, `make probe-installer`, and `make test-debian-install` (`debian_disk_vm`) verified live desktop, Calculator, installer component loading, and full automated UEFI installation + disk-only reboot in QEMU.
+- **Not Yet Verified**: Physical bare-metal PCs, USB stick flashing, hardware GPU/audio/Wi-Fi/Bluetooth, BIOS-mode Debian disk install, and interactive graphical login on installed Debian (see [TEST_RESULTS.md](TEST_RESULTS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md)).
 
 ---
 

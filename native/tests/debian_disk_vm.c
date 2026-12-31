@@ -34,13 +34,23 @@ static int run_guest(const char *drive, int install) {
     if (!fp) return 1;
     fclose(fp);
     const char *args[52]={"qemu-system-x86_64","-accel","tcg","-cpu","Nehalem","-smp","2",
-        "-m","896","-no-reboot","-display","none","-monitor","none","-nic","none",
+        "-m","896","-no-reboot","-display","none","-monitor","none",
         "-chardev",serial,"-serial","chardev:console","-drive",drive,
         "-drive","if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
         "-drive","if=pflash,format=raw,file=" DIR "vars.fd",NULL};
     if (install) {
-        const char *extra[]={"-cdrom",ISO,"-kernel",DI "vmlinuz","-initrd",DIR "private-initrd",
+        const char *extra[]={
+          "-nic","user,restrict=on,model=virtio-net-pci",
+          "-device","virtio-scsi-pci,id=scsi0",
+          "-drive","if=none,id=cd,media=cdrom,readonly=on,file=" ISO,
+          "-device","scsi-cd,drive=cd,bus=scsi0.0",
+          "-kernel",DI "vmlinuz","-initrd",DIR "private-initrd",
           "-append","auto=true priority=critical DEBIAN_FRONTEND=text noapic console=ttyS0,115200 --- console=ttyS0,115200 noapic",NULL};
+        size_t n=0;
+        while (args[n]) n++;
+        memcpy(args+n,extra,sizeof(extra));
+    } else {
+        const char *extra[]={"-nic","none",NULL};
         size_t n=0;
         while (args[n]) n++;
         memcpy(args+n,extra,sizeof(extra));

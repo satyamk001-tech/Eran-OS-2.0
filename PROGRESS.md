@@ -47,4 +47,5 @@ Status legend: `Planned` | `In Progress` | `Implemented` | `Build Verified` | `V
 - **VM Tested** — The rebuilt compact ISO also reached the desktop during a separate diskless BIOS boot.
 - **VM Tested** — The compact C UI harness passed all eight QMP groups, including English/Hindi keyboard switching.
 - **VM Tested** — The combined image's default live entry also passed desktop and Calculator checks under OVMF. [Current evidence](documentation/installer/README.md).
-- **Blocked** — The workspace has about 310 MiB free, below the 2.5 GiB size of the unpacked Debian root alone. No complete Debian installation, hardware sign-off or production release is claimed.
+- **VM Tested** — `debian_disk_vm` (`make test-debian-install`) completed a full automated UEFI Debian installation onto a 10 GiB in-memory `zstd`-compressed `nbdkit` virtio disk (using `virtio-scsi-pci` CD-ROM, isolated `restrict=on` NIC, and private preseed initrd, leaving the ISO unchanged), then booted `/dev/vda` via `\EFI\eran\shimx64.efi` -> GRUB 2.12 -> Linux `6.12.117+deb13-amd64` without the ISO and verified `ERAN_DISK_VERIFIED` (`uid=1000(testuser)`, `ID=eran`, `gst-ptp-helper` capabilities, `dpkg --audit`).
+- **Blocked** — The privileged `live-build` (`build.sh`) pipeline, physical bare-metal hardware, and interactive graphical login on the installed Debian system remain unverified.
