@@ -1,0 +1,156 @@
+#!/bin/bash
+set -euo pipefail
+source kernel/config
+r=build/root
+a=x86_64-linux-gnu
+p=/usr/lib/python3/dist-packages
+mkdir -p "$r"/{usr/lib/$a,usr/lib/$a/glib-2.0,lib64,etc/X11,etc/fonts,etc/ssl/certs,var/lib/xkb,usr/share/applications,usr/share/eran/boot/i386-pc,usr/lib/python3/dist-packages/PyQt5}
+ln -s usr/lib "$r/lib"
+cp -L /lib64/ld-linux* "$r/lib64/"
+cp -L build/tools/usr/bin/{xterm,jwm,wmctrl} /usr/bin/{lspci,xprop,xkbcomp,xdpyinfo,xauth,xrandr,setxkbmap,python3} "$r/usr/bin/"
+cp -L /usr/lib/$a/glib-2.0/gio-launch-desktop "$r/usr/lib/$a/glib-2.0/"
+cp -L /usr/sbin/{sfdisk,mke2fs,blkid,grub-bios-setup} "$r/usr/sbin/"
+ln -s mke2fs "$r/usr/sbin/mkfs.ext4"
+cp -aL --parents /usr/share/fonts/truetype/noto/NotoSansDevanagari-{Regular,Bold}.ttf /usr/share/misc/pci.ids /usr/lib/python3.14 "$p/gi" /usr/share/{X11,fonts/truetype/dejavu,fonts/X11/misc,terminfo/x} /usr/lib/xorg /usr/lib/$a/girepository-1.0/{GObject,GLib,Gio,GModule,GioUnix,GLibUnix}-2.0.typelib /usr/lib/$a/qt5/plugins/{platforms/libqxcb.so,imageformats,iconengines} "$r/"
+cp build/tools/usr/lib/xorg/modules/input/evdev_drv.so "$r/usr/lib/xorg/modules/input/"
+cp build/tools$p/PyQt5/{__init__.py,sip.*so,Qt{Core,Gui,Widgets,Svg}.abi3.so} "$r$p/PyQt5/"
+find "$r" -name __pycache__ -type d -prune -exec rm -rf {} +
+rm -rf "$r"/usr/lib/xorg/modules/{extensions,input/{wacom,inputtest}*,drivers/{amdgpu,ati,intel,nouveau,qxl,radeon}*}
+export LD_LIBRARY_PATH=build/tools/usr/lib/$a
+find "$r/usr" -type f \( -name '*.so' -o -path '*/usr/bin/*' -o -path '*/usr/sbin/*' -o -name Xorg \) -print0 | xargs -0 ldd >build/libs
+if grep 'not found' build/libs; then exit 1; fi
+awk '/=> / {print $3}' build/libs | sort -u | while read -r lib; do cp -L "$lib" "$r/usr/lib/$a/"; done
+# NSS DNS/files resolution & TLS CA bundle for real networking
+cp -L /usr/lib/$a/libnss_dns.so.2 /usr/lib/$a/libnss_files.so.2 /usr/lib/$a/libresolv.so.2 "$r/usr/lib/$a/"
+cp -L /etc/ssl/certs/ca-certificates.crt "$r/etc/ssl/certs/ca-certificates.crt"
+printf '127.0.0.1 localhost eran\n::1 localhost eran\n' >"$r/etc/hosts"
+printf 'hosts: files dns\n' >"$r/etc/nsswitch.conf"
+cat >"$r/etc/udhcpc.script" <<'UDHCPC'
+#!/bin/sh
+case "$1" in
+    deconfig)
+        ip addr flush dev "$interface" 2>/dev/null || true
+        ;;
+    bound|renew)
+        ip addr flush dev "$interface" 2>/dev/null || true
+        ip addr add "$ip/${mask:-24}" dev "$interface"
+        if [ -n "${router:-}" ]; then
+            ip route del default dev "$interface" 2>/dev/null || true
+            for gw in $router; do
+                ip route add default via "$gw" dev "$interface" 2>/dev/null && break
+            done
+        fi
+        if [ -n "${dns:-}" ]; then
+            : > /etc/resolv.conf
+            for ns in $dns; do
+                echo "nameserver $ns" >> /etc/resolv.conf
+            done
+        fi
+        ;;
+esac
+UDHCPC
+chmod +x "$r/etc/udhcpc.script"
+
+# Essential kernel modules (input, storage, filesystems, wired network)
+mod_src="/lib/modules/$K"
+mod_dst="$r/lib/modules/$K"
+mkdir -p "$mod_dst"
+for mod in \
+    kernel/drivers/input/mouse/psmouse.ko.zst \
+    kernel/drivers/hid/hid.ko.zst \
+    kernel/drivers/hid/hid-generic.ko.zst \
+    kernel/drivers/hid/usbhid/usbhid.ko.zst \
+    kernel/drivers/ata/libahci.ko.zst \
+    kernel/drivers/ata/ahci.ko.zst \
+    kernel/crypto/hkdf.ko.zst \
+    kernel/drivers/nvme/common/nvme-keyring.ko.zst \
+    kernel/drivers/nvme/common/nvme-auth.ko.zst \
+    kernel/drivers/nvme/host/nvme-core.ko.zst \
+    kernel/drivers/nvme/host/nvme.ko.zst \
+    kernel/drivers/usb/storage/usb-storage.ko.zst \
+    kernel/drivers/usb/storage/uas.ko.zst \
+    kernel/fs/isofs/isofs.ko.zst \
+    kernel/fs/overlayfs/overlay.ko.zst \
+    kernel/fs/nls/nls_iso8859-1.ko.zst \
+    kernel/fs/nls/nls_utf8.ko.zst \
+    kernel/drivers/net/ethernet/intel/e1000/e1000.ko.zst \
+    kernel/drivers/net/ethernet/intel/e1000e/e1000e.ko.zst
+do
+    if test -f "$mod_src/$mod"; then
+        out_mod="$mod_dst/${mod%.zst}"
+        mkdir -p "$(dirname "$out_mod")"
+        zstd -dc "$mod_src/$mod" > "$out_mod"
+    fi
+done
+bash scripts/module-index "$r"
+
+cat > "$r/etc/fonts.conf" <<'FC'
+<fontconfig>
+  <dir>/usr/share/fonts/truetype</dir>
+  <cachedir>/home/eran/.cache/fontconfig</cachedir>
+  <cachedir>/tmp/fontconfig</cachedir>
+</fontconfig>
+FC
+cp "$r/etc/fonts.conf" "$r/etc/fonts/fonts.conf"
+printf 'root:x:0:0:root:/root:/bin/sh\neran:x:1000:1000:Eran:/home/eran:/bin/sh\n' >"$r/etc/passwd"
+printf 'root:x:0:\ntty:x:5:\neran:x:1000:\n' >"$r/etc/group"
+cp -r desktop/. "$r/usr/share/eran/"
+cp -r applications "$r/usr/share/eran/applications"
+cp build/bootx64.efi "$r/usr/share/eran/boot/bootx64.efi"
+cp /usr/lib/grub/i386-pc/boot.img "$r/usr/share/eran/boot/i386-pc/boot.img"
+cp build/core.img "$r/usr/share/eran/boot/i386-pc/core.img"
+cp build/kernel/boot/vmlinuz-* "$r/usr/share/eran/boot/vmlinuz"
+cp build/initrd-disk.zst "$r/usr/share/eran/boot/initrd.zst"
+install -m 755 initramfs/init-installed "$r/usr/share/eran/boot/init-installed"
+if command -v gcc >/dev/null; then
+    gcc -Wall -Wextra -Werror -O2 applications/eran-installer/eran-install-run.c -o "$r/usr/bin/eran-install-run"
+    chmod 4755 "$r/usr/bin/eran-install-run"
+else
+    echo "Installer launcher requires GCC" >&2
+    exit 1
+fi
+install system/start-ede "$r/usr/bin/"
+cp system/jwm.xml "$r/etc/"
+for f in build/debs/*.deb; do dpkg-deb -W "$f"; done >> dist/Eran-OS-2.0-packages.txt
+chmod +x "$r/usr/share/eran/files.py" \
+    "$r/usr/share/eran/applications/eran-task-manager/task_manager.py" \
+    "$r/usr/share/eran/applications/eran-device-manager/device_manager.py" \
+    "$r/usr/share/eran/applications/eran-calculator/calculator.py" \
+    "$r/usr/share/eran/applications/eran-ai/eran_ai.py" \
+    "$r/usr/share/eran/applications/eran-updater/updater.py" \
+    "$r/usr/share/eran/applications/eran-photos/photos.py" \
+    "$r/usr/share/eran/applications/eran-installer/installer.py"
+ln -s ../share/eran/files.py "$r/usr/bin/eran-files"
+ln -s ../share/eran/applications/eran-task-manager/task_manager.py "$r/usr/bin/eran-task-manager"
+ln -s ../share/eran/applications/eran-device-manager/device_manager.py "$r/usr/bin/eran-device-manager"
+ln -s ../share/eran/applications/eran-calculator/calculator.py "$r/usr/bin/eran-calculator"
+ln -s ../share/eran/applications/eran-ai/eran_ai.py "$r/usr/bin/eran-ai"
+ln -s ../share/eran/applications/eran-updater/updater.py "$r/usr/bin/eran-updater"
+ln -s ../share/eran/applications/eran-photos/photos.py "$r/usr/bin/eran-photos"
+ln -s ../share/eran/applications/eran-installer/installer.py "$r/usr/bin/eran-installer"
+cat >"$r/usr/bin/eran-terminal" <<'SH'
+#!/bin/sh
+exec xterm -fa 'DejaVu Sans Mono' -fs 12 -bg '#171627' -fg white "$@"
+SH
+chmod +x "$r/usr/bin/eran-terminal"
+for item in \
+    'Eran Files:eran-files' \
+    'Text Editor:eran-files --editor' \
+    'This PC:eran-files --this-pc' \
+    'Eran Trash:eran-files --trash' \
+    'Task Manager:eran-task-manager' \
+    'Device Manager:eran-device-manager' \
+    'Calculator:eran-calculator' \
+    'Eran Photos:eran-photos' \
+    'Eran Updater:eran-updater' \
+    'Eran Assistant:eran-ai' \
+    'Install Eran OS:eran-install-run' \
+    'Terminal:eran-terminal'
+do
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n' "${item%:*}" "${item#*:}" >"$r/usr/share/applications/${item%:*}.desktop"
+done
+echo 'PRETTY_NAME="Eran OS 2.0 (Afterglow) • RAM edition"' >"$r/etc/os-release"
+# Record host package versions for libraries, executables and shared data.
+python3 scripts/manifest >>dist/Eran-OS-2.0-packages.txt
+sort -u -o dist/Eran-OS-2.0-packages.txt dist/Eran-OS-2.0-packages.txt
+cp dist/Eran-OS-2.0-packages.txt "$r/etc/eran-packages.txt"

@@ -1,0 +1,26 @@
+#!/bin/bash
+# Package the namespace-built Debian live root. Does not alter the compact ISO.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+stage=$(cat build/trixie/tmpdir)
+[[ $stage == /tmp/eran-trixie.???????? && -d $stage ]]
+tree="$stage/media"
+test -s "$tree/live/filesystem.squashfs"
+test -s "$tree/live/vmlinuz"
+test -s "$tree/live/initrd.img"
+export PATH="$PWD/build/tools/usr/bin:$PATH"
+mkdir -p "$tree/boot/grub" "$tree/EFI/BOOT" dist
+grub-script-check boot/trixie.cfg
+cp boot/trixie.cfg "$tree/boot/grub/grub.cfg"
+grub-mkstandalone -O x86_64-efi -d build/tools/usr/lib/grub/x86_64-efi --locales="" --fonts="" \
+ -o "$tree/EFI/BOOT/BOOTX64.EFI" "boot/grub/grub.cfg=boot/trixie-efi.cfg"
+efi="$stage/efi.img"
+truncate -s 16M "$efi"
+mformat -i "$efi" ::
+mmd -i "$efi" ::EFI ::EFI/BOOT
+mcopy -i "$efi" "$tree/EFI/BOOT/BOOTX64.EFI" ::EFI/BOOT/
+name=Eran-OS-2.0-Afterglow-trixie-live-amd64.iso
+grub-mkrescue -d /usr/lib/grub/i386-pc -o "dist/$name.part" "$tree" -volid ERAN_TRIXIE \
+    -append_partition 2 0xef "$efi" -eltorito-alt-boot -e --interval:appended_partition_2:all:: -no-emul-boot
+mv "dist/$name.part" "dist/$name"
+(cd dist && sha256sum "$name" | tee "$name.sha256")

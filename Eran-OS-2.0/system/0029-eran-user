@@ -1,0 +1,14 @@
+#!/bin/sh
+# Live media only. Create the user before Debian's optional user-setup hook.
+set -eu
+grep -qw 'boot=live' /proc/cmdline || exit 0
+grep -qw 'username=eran' /proc/cmdline || exit 0
+if ! getent passwd eran >/dev/null; then
+    useradd --create-home --user-group --uid 1000 --shell /bin/bash --comment 'Eran Live' eran
+    for group in audio video plugdev netdev render; do
+        if getent group "$group" >/dev/null; then
+            usermod -aG "$group" eran
+        fi
+    done
+fi
+touch /var/lib/live/config/user-setup

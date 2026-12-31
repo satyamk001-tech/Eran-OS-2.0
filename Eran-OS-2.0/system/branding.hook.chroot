@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+for program in xfwm4 xfsettingsd wmctrl xprop lxpolkit firefox-esr thunar mousepad vlc wpctl nmtui i3lock; do
+    command -v "$program" >/dev/null
+done
+/usr/bin/python3 -c 'from PyQt5 import QtWidgets, QtSvg; from gi.repository import Gio'
+test -x /usr/bin/eran-session
+test -s /usr/share/eran/assets/horizon.png
+test -e /usr/share/xsessions/eran.desktop
+# Keep the vendor release file in /usr/lib intact.
+unlink /etc/os-release || true
+cat >/etc/os-release <<'RELEASE'
+PRETTY_NAME="Eran OS 2.0 (Afterglow)"
+NAME="Eran OS"
+VERSION_ID="2.0"
+VERSION="2.0 (Afterglow)"
+VERSION_CODENAME=trixie
+ID=eran
+ID_LIKE=debian
+RELEASE
+printf 'Eran OS 2.0  |  Afterglow \n' > /etc/issue
+printf 'Welcome to Eran OS 2.0\n' > /etc/motd
+mkdir -p /etc/default/grub.d
+printf 'GRUB_DISTRIBUTOR="Eran OS"\n' > /etc/default/grub.d/90-eran.cfg

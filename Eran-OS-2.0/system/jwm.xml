@@ -1,0 +1,11 @@
+<JWM>
+<Desktops width="2" height="1"/>
+<WindowStyle><Font>DejaVu Sans-10</Font><Width>3</Width><Height>30</Height><Foreground>white</Foreground><Background>#232534</Background><Active><Foreground>white</Foreground><Background>#403653</Background></Active></WindowStyle>
+<Key mask="A" key="Tab">nextstacked</Key>
+<Key mask="A" key="F4">close</Key>
+<Key mask="CA" key="t">exec:eran-terminal</Key>
+<Key mask="4" key="e">exec:eran-files</Key>
+<Key mask="4" key="d">showdesktop</Key>
+<Key mask="4" key="space">exec:sh -c 'kill -USR1 "$(cat /run/user/1000/eran-shell.pid)" 2>/dev/null'</Key>
+<Key mask="4" key="a">exec:sh -c 'kill -USR2 "$(cat /run/user/1000/eran-shell.pid)" 2>/dev/null'</Key>
+</JWM>

@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+root=$1
+case "$2" in
+    prepare)
+        bash scripts/trixie-prepare "$root"
+        ;;
+    configure)
+        chroot "$root" dpkg --configure -a
+        ;;
+    base)
+        chroot "$root" /debootstrap/debootstrap --second-stage
+        ;;
+    desktop)
+        printf '#!/bin/sh\nexit 101\n' >"$root/usr/sbin/policy-rc.d"
+        chmod +x "$root/usr/sbin/policy-rc.d"
+        ln -sfn /proc/mounts "$root/etc/mtab"
+        chroot "$root" /bin/sh -ec ': >/dev/null; apt-get -o Dpkg::Use-Pty=0 -o Acquire::Languages=none -o APT::Keep-Downloaded-Packages=false --no-install-recommends -y install /packages/*.deb'
+        ;;
+esac

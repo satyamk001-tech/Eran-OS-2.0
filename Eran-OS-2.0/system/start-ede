@@ -1,0 +1,76 @@
+#!/bin/sh
+set -e
+modprobe psmouse 2>/dev/null || true
+ERAN_USER=$(awk -F: '$3 == 1000 {print $1; exit}' /etc/passwd)
+ERAN_USER=${ERAN_USER:-eran}
+ERAN_HOME=$(awk -F: -v u="$ERAN_USER" '$1 == u {print $6; exit}' /etc/passwd)
+ERAN_HOME=${ERAN_HOME:-/home/$ERAN_USER}
+export FONTCONFIG_FILE=/etc/fonts.conf DISPLAY=:0 XDG_RUNTIME_DIR=/run/user/1000
+export XDG_CACHE_HOME="$ERAN_HOME/.cache" SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+mkdir -p "$ERAN_HOME/.cache/fontconfig" "$ERAN_HOME/Documents" "$ERAN_HOME/Downloads" "$ERAN_HOME/Desktop"
+chown -R "$ERAN_USER:$ERAN_USER" "$ERAN_HOME"
+export ERAN_RAM=1
+export LANG=C.UTF-8
+chown "$ERAN_USER:$ERAN_USER" "$ERAN_HOME" "$XDG_RUNTIME_DIR"
+chmod 700 "$XDG_RUNTIME_DIR"
+export XAUTHORITY="$XDG_RUNTIME_DIR/auth"
+touch "$XAUTHORITY"
+chmod 600 "$XAUTHORITY"
+xauth add :0 . "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+chown "$ERAN_USER:$ERAN_USER" "$XAUTHORITY"
+cat >/etc/X11/xorg.conf <<END
+Section "ServerFlags"
+ Option "AutoAddDevices" "false"
+ Option "AutoAddGPU" "false"
+EndSection
+Section "Device"
+ Identifier "ScreenCard"
+ Driver "fbdev"
+EndSection
+END
+for n in $(seq 1 10); do
+    grep -qiE "mouse|tablet|touchpad|pointer" /sys/class/input/event*/device/name 2>/dev/null && break
+    sleep 1
+done
+kbd_count=0
+ptr_count=0
+for e in /sys/class/input/event*; do
+    [ -e "$e/device/name" ] || continue
+    name=$(cat "$e/device/name")
+    echo "Input device $name"
+    case "$name" in
+        *Keyboard*|*keyboard*)
+            kbd_count=$((kbd_count + 1))
+            id="Keyboard$kbd_count"
+            opt=$([ "$kbd_count" -eq 1 ] && echo CoreKeyboard || echo SendCoreEvents)
+            ;;
+        *Mouse*|*mouse*|*Tablet*|*Touchpad*|*Pointer*)
+            ptr_count=$((ptr_count + 1))
+            id="Pointer$ptr_count"
+            opt=$([ "$ptr_count" -eq 1 ] && echo CorePointer || echo SendCoreEvents)
+            ;;
+        *) continue;;
+    esac
+    cat >>/etc/X11/xorg.conf <<END
+Section "InputDevice"
+ Identifier "$id"
+ Driver "evdev"
+ Option "Device" "/dev/input/${e##*/}"
+ Option "$opt"
+EndSection
+END
+done
+rm -f /tmp/.X0-lock /tmp/.X11-unix/X0
+/usr/lib/xorg/Xorg :0 -auth "$XAUTHORITY" -nolisten tcp -noreset vt1 &
+pid=$!
+for i in $(seq 1 30); do
+    if xdpyinfo >/dev/null 2>&1; then break; fi
+    sleep 1
+done
+if ! xdpyinfo >/dev/null; then cat /var/log/Xorg.0.log; exit 1; fi
+status=0
+grep -E "evdev|FBDEV|\(EE\)" /var/log/Xorg.0.log || true
+echo "ERAN_HOME_FILES $(ls -1 "$ERAN_HOME/Desktop" 2>/dev/null | tr '\n' ',')"
+su "$ERAN_USER" -c 'cd; jwm -f /etc/jwm.xml & exec python3 /usr/share/eran/eran.py --eran-session' || status=$?
+kill "$pid" || true
+case "$status" in 20) poweroff -f;; 21) reboot -f;; esac

@@ -1,0 +1,23 @@
+SKIP: networking (--offline)
+PASS: Live ISO virtual disk installation succeeded
+PASS: Installed virtual disk UEFI boot reached ERAN_INSTALLED & ERAN_EDE
+PASS: Installed virtual disk Legacy BIOS boot + ext4 cross-reboot persistence verified
+PASS: Live ISO BIOS boot reached ERAN_INIT & ERAN_EDE
+
+install-vm
+ERAN_INIT 7.0.0-56-generic
+ERAN_INSTALL_COMPLETE
+
+installed-vm
+ERAN_HOME_FILES 
+ERAN_EDE 1000 ['Calculator', 'Device Manager', 'Eran Assistant', 'Eran Files', 'Eran Photos', 'Eran Trash', 'Eran Updater', 'Task Manager', 'Terminal', 'Text Editor', 'This PC']
+
+installed-bios-vm
+ERAN_INSTALLED 7.0.0-56-generic
+ERAN_HOME_FILES persist.txt,
+ERAN_EDE 1000 ['Calculator', 'Device Manager', 'Eran Assistant', 'Eran Files', 'Eran Photos', 'Eran Trash', 'Eran Updater', 'Task Manager', 'Terminal', 'Text Editor', 'This PC']
+
+bios-vm
+ERAN_INIT 7.0.0-56-generic
+ERAN_HOME_FILES 
+ERAN_EDE 1000 ['Calculator', 'Device Manager', 'Eran Assistant', 'Eran Files', 'Eran Photos', 'Eran Trash', 'Eran Updater', 'Install Eran OS', 'Task Manager', 'Terminal', 'Text Editor', 'This PC']

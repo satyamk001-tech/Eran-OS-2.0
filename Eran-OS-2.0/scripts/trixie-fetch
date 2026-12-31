@@ -1,0 +1,40 @@
+#!/usr/bin/python3
+"""Fetch Debian archives, verifying each against the signed index from trixie-plan."""
+import concurrent.futures, hashlib, pathlib, subprocess, sys, urllib.parse
+from pathlib import Path
+base=Path('build/trixie')
+meta=base/'lists/deb.debian.org_debian_dists_trixie_main_binary-amd64_Packages'
+release=base/'InRelease'
+subprocess.run(['gpgv','--keyring',str((base/'keys/usr/share/keyrings/debian-archive-keyring.gpg').resolve()),release],check=True)
+def digest(path):
+    with path.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
+if not any(l.split()==[digest_value,str(meta.stat().st_size),'main/binary-amd64/Packages']
+           for digest_value in [digest(meta)] for l in release.read_text().splitlines()):
+    raise SystemExit('Index digest mismatch')
+wanted={urllib.parse.unquote(l.split("'")[1].split('/debian/',1)[1]) for l in (base/'plan.txt').read_text().splitlines() if l.startswith("'https://deb.debian.org/debian/")}
+records={}
+with meta.open() as fh:
+    row={}
+    for l in fh:
+        if l=='\n':
+            if row.get('Filename') in wanted: records[row['Filename']]=row['SHA256']
+            row={}
+        elif l.startswith(('Filename: ','SHA256: ')):
+            k,v=l.strip().split(': ',1)
+            row[k]=v
+if set(records)!=wanted or len(records)<500: raise SystemExit('Incomplete package plan')
+def download(path):
+    dest=base/'archives'/Path(path).name
+    if dest.exists() and digest(dest)==records[path]: return True
+    tmp=dest.with_suffix('.part')
+    cmd=['curl','-fsSL','--retry','2','--max-time','150','https://deb.debian.org/debian/'+path,'-o',tmp]
+    if subprocess.run(cmd).returncode or digest(tmp)!=records[path]:
+        print('FAILED',path,flush=True)
+        return False
+    tmp.replace(dest)
+    return True
+with concurrent.futures.ThreadPoolExecutor(6) as pool:
+    done=sum(pool.map(download,sorted(records)))
+print('Verified',done,'of',len(records))
+if done!=len(records): sys.exit(1)
+(base/'packages.sha256').write_text(''.join(f'{h}  {Path(p).name}\n' for p,h in sorted(records.items())))

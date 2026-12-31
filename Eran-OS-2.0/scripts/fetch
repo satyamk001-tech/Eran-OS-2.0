@@ -1,0 +1,15 @@
+#!/usr/bin/python3
+import subprocess as sp, pathlib, hashlib, sys, concurrent.futures
+def fetch(name):
+    fields=dict(line.split(': ',1) for line in sp.check_output(['apt-cache','show','--no-all-versions',name],text=True).splitlines() if ': ' in line and not line.startswith(' '))
+    path=fields['Filename']
+    deb=pathlib.Path('build/debs',path.split('/')[-1])
+    if not deb.exists():
+        sp.run(['curl','-fsSL','--retry','2','https://archive.ubuntu.com/ubuntu/'+path,'-o',str(deb)],check=True)
+    if hashlib.sha256(deb.read_bytes()).hexdigest()!=fields['SHA256']:
+        deb.unlink()
+        raise ValueError(name)
+    sp.run(['dpkg-deb','-x',deb,'build/tools'],check=True)
+    print(name,fields['Version'],flush=True)
+with concurrent.futures.ThreadPoolExecutor(5) as pool:
+    list(pool.map(fetch,sys.argv[1:]))

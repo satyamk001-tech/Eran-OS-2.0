@@ -1,0 +1,46 @@
+#!/bin/bash
+# Called in the private build namespace under the same fakeroot database.
+set -euo pipefail
+root=$1
+stage=${root%/root}
+test -e "$root/etc/debian_version"
+test "$(cat "$root/etc/debian_version" | cut -d. -f1)" = 13
+audit=$(chroot "$root" dpkg --audit)
+if [[ -n $audit ]]; then echo "$audit"; exit 1; fi
+tree=$(bash build.sh stage)
+tree=${tree#Build tree: }
+cp -a "$tree/config/includes.chroot/." "$root/"
+chroot "$root" /bin/sh -eu <system/branding.hook.chroot
+chroot "$root" /bin/sh -ec '
+    dpkg --configure -a
+    apt-get check
+    test -x /usr/bin/eran-files
+    test -x /usr/lib/live/config/0029-eran-user
+    test -x /usr/bin/live-config
+    test -x /usr/sbin/lightdm
+    test -x /usr/bin/xfwm4
+    test -s /etc/lightdm/lightdm.conf
+    test -s /etc/pam.d/lightdm-autologin
+    dpkg-query -W > /etc/eran-packages.txt
+'
+cp "$root/etc/eran-packages.txt" dist/Eran-OS-2.0-trixie-packages.txt
+cat >"$root/etc/apt/sources.list" <<'APT'
+deb https://deb.debian.org/debian trixie main
+deb https://deb.debian.org/debian trixie-updates main
+deb https://deb.debian.org/debian-security trixie-security main
+APT
+echo eran >"$root/etc/hostname"
+printf '127.0.0.1 localhost\n127.0.1.1 eran\n::1 localhost\n' >"$root/etc/hosts"
+printf 'LANG=C.UTF-8\n' >"$root/etc/default/locale"
+# No host resolver settings, credentials, apt caches, D-Bus ID or entropy seeds.
+rm -f "$root"/{etc/resolv.conf,usr/sbin/policy-rc.d,var/lib/dbus/machine-id,var/lib/systemd/random-seed}
+touch "$root/etc/resolv.conf"
+: >"$root/etc/machine-id"
+ln -s /etc/machine-id "$root/var/lib/dbus/machine-id"
+mkdir -p "$stage/media/live"
+cp "$root"/boot/vmlinuz-* "$stage/media/live/vmlinuz"
+cp "$root"/boot/initrd.img-* "$stage/media/live/initrd.img"
+chroot "$root" /bin/sh -ec 'lsinitramfs /boot/initrd.img-*' >build/trixie/initramfs.list
+for item in scripts/live squashfs.ko overlay.ko isofs.ko; do
+    grep -Fq "$item" build/trixie/initramfs.list || { echo "Missing $item"; exit 1; }
+done

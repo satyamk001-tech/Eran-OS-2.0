@@ -1,0 +1,42 @@
+#!/bin/bash
+# Alternative Debian live-only profile for hosts without privileged live-build.
+# One uid is mapped into a private namespace. Never run as host root.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+(( EUID != 0 )) || { echo 'Run as a normal build user.' >&2; exit 1; }
+base="$PWD/build/trixie"
+mkdir -p "$base/build-tools/build/debs"
+for tool in unshare fakeroot-sysv apt-get gpgv mksquashfs dpkg-deb grub-mkrescue grub-mkstandalone xorriso; do
+    command -v "$tool" >/dev/null
+done
+unshare -Urmpinf --mount-proc true
+step() {
+    local action=$1
+    unshare -Urmpinf --mount-proc bash scripts/trixie-root "$action" 2>&1 | tee "$base/$action.log"
+    touch "$stage/$action.ok"
+}
+if [[ -f $base/tmpdir && -d $(cat "$base/tmpdir") ]]; then
+    stage=$(cat "$base/tmpdir")
+    [[ $stage == /tmp/eran-trixie.???????? && -O $stage ]]
+else
+    test "$(df -Pm /tmp | tail -1|awk '{print $4}')" -gt 3300
+    test "$(df -Pm . | tail -1|awk '{print $4}')" -gt 1800
+    stage=$(mktemp -d /tmp/eran-trixie.XXXXXXXX)
+    echo "$stage" >"$base/tmpdir"
+fi
+if [[ ! -e $stage/bootstrap.ok ]]; then
+    scripts/trixie-plan
+    scripts/trixie-fetch
+    (cd "$base/build-tools" && python3 ../../../scripts/fetch debootstrap)
+    [[ ! -e $stage/root ]] || { echo "Inspect partial bootstrap at $stage/root"; exit 1; }
+    step bootstrap
+fi
+[[ -e $stage/base.ok ]] || step base
+if [[ ! -e $stage/desktop.ok ]]; then
+    if [[ -e $stage/desktop.started ]]; then step configure; fi
+    touch "$stage/desktop.started"
+    step desktop
+fi
+step prepare
+bash scripts/trixie-pack
+bash scripts/trixie-iso

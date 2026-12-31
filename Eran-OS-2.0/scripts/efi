@@ -1,0 +1,13 @@
+insmod part_gpt
+insmod part_msdos
+insmod fat
+insmod ext2
+insmod iso9660
+search --no-floppy --file --set=root /boot/eran-disk.cfg
+if [ -e ($root)/boot/eran-disk.cfg ]; then
+    configfile /boot/eran-disk.cfg
+else
+    set root=cd0
+    search --no-floppy --file --set=root /boot/ram.zst
+    configfile /boot/grub/grub.cfg
+fi

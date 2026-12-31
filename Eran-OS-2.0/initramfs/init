@@ -1,0 +1,35 @@
+#!/bin/sh
+export PATH=/usr/bin:/bin:/sbin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /dev/pts /dev/shm /run/user/1000 /tmp/fontconfig
+chmod 1777 /tmp/fontconfig
+mount -t devpts devpts /dev/pts -o mode=620,gid=5
+mount -t tmpfs tmpfs /dev/shm
+ln -sf /proc/mounts /etc/mtab
+hostname eran
+exec </dev/console >/dev/console 2>&1
+echo "ERAN_INIT $(uname -r)" >/dev/ttyS0
+for mod in psmouse hid-generic usbhid ahci nvme usb-storage isofs nls_iso8859-1 nls_utf8 e1000 e1000e; do
+    modprobe "$mod" 2>/dev/null || true
+done
+ip link set lo up 2>/dev/null || true
+for netif in /sys/class/net/*; do
+    iface=${netif##*/}
+    [ "$iface" = "lo" ] && continue
+    [ -e "$netif" ] || continue
+    ip link set "$iface" up 2>/dev/null || true
+    udhcpc -b -q -i "$iface" -s /etc/udhcpc.script 2>/dev/null || true
+done
+echo 'Eran OS 2.0 • Afterglow'
+uname -a
+echo 'RAM session. Files disappear at power off.'
+echo 'Eran storage check' >/tmp/probe && cat /tmp/probe
+ls /sys/bus/pci/devices
+if grep -qw desktop /proc/cmdline && test -x /usr/bin/start-ede; then
+    /usr/bin/start-ede >/dev/ttyS0 2>&1
+fi
+echo 'Eran recovery console • root • poweroff -f to exit'
+while :; do setsid cttyhack sh -i; done

@@ -1,0 +1,22 @@
+#!/bin/sh
+export XDG_CURRENT_DESKTOP=Eran:XFCE
+export XDG_SESSION_DESKTOP=eran
+export GTK_THEME=Adwaita:dark
+export QT_QPA_PLATFORM=xcb
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec dbus-run-session -- "$0"
+fi
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP
+xdg-user-dirs-update
+xfwm4 --compositor=on &
+wm=$!
+xfsettingsd &
+lxpolkit &
+xfce4-power-manager &
+blueman-applet &
+# Restart a failed shell once. Exit to the login manager on repeated failure.
+for attempt in 1 2; do
+    /usr/bin/python3 /usr/share/eran/eran.py --eran-session && break
+    sleep 2
+done
+kill "$wm" 2>/dev/null || true

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Eran Desktop
+Comment=Eran OS 2.0 Afterglow
+Exec=/usr/bin/eran-session
+TryExec=/usr/bin/eran-session
+Type=Application

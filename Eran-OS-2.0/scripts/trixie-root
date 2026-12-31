@@ -1,0 +1,59 @@
+#!/bin/bash
+# Run as unprivileged user, in a new root-mapped mount/PID/network namespace.
+set -euo pipefail
+base=$PWD/build/trixie
+export DEBOOTSTRAP_DIR="$base/build-tools/build/tools/usr/share/debootstrap"
+tool="$base/build-tools/build/tools/usr/sbin/debootstrap"
+test "$(id -u)" = 0
+grep -Eq '^ *0 +[1-9][0-9]* +1 *$' /proc/self/uid_map
+stage=$(cat "$base/tmpdir")
+[[ $stage == /tmp/eran-trixie.???????? && -d $stage ]]
+root=$stage/root
+mirror=$stage/mirror
+if [[ ${1:-} == bootstrap ]]; then
+    mkdir -p "$mirror/dists/trixie/main/binary-amd64"
+    ln -sf "$base/InRelease" "$mirror/dists/trixie/"
+    ln -sf "$base/Packages.xz" "$mirror/dists/trixie/main/binary-amd64/"
+    (cd "$base/archives" && sha256sum --quiet -c ../packages.sha256)
+    python3 - "$base" "$mirror" <<'PY'
+import pathlib,sys
+base,mirror=map(pathlib.Path,sys.argv[1:])
+for line in (base/'lists/deb.debian.org_debian_dists_trixie_main_binary-amd64_Packages').open():
+    if line.startswith('Filename: pool/'):
+        target=mirror/line.split()[1]
+        source=base/'archives'/target.name
+        if source.is_file() and not target.exists():
+            target.parent.mkdir(parents=True,exist_ok=True)
+            target.symlink_to(source)
+PY
+    TAR_OPTIONS=--no-same-owner "$tool" --arch=amd64 --foreign --variant=minbase --keyring="$base/keys/usr/share/keyrings/debian-archive-keyring.gpg" trixie "$root" "file://$mirror"
+    exit
+fi
+# Only expose the necessary pseudodevices to this private namespace.
+mount -t tmpfs tmpfs "$root/dev"
+mkdir -p "$root/dev/pts" "$root/dev/shm" "$root/proc"
+touch "$root/dev/null"
+chmod 666 "$root/dev/null"
+for dev in zero full urandom random tty; do
+    touch "$root/dev/$dev"
+    mount --bind "/dev/$dev" "$root/dev/$dev"
+done
+ln -s /proc/self/fd "$root/dev/fd"
+ln -s /proc/self/fd/0 "$root/dev/stdin"
+ln -s /proc/self/fd/1 "$root/dev/stdout"
+ln -s /proc/self/fd/2 "$root/dev/stderr"
+mount -t proc proc "$root/proc"
+mkdir -p "$root/packages" "$root/usr/lib/x86_64-linux-gnu/libfakeroot"
+mount --bind "$base/archives" "$root/packages"
+mount -o remount,ro,bind "$root/packages"
+mount --bind /usr/lib/x86_64-linux-gnu/libfakeroot "$root/usr/lib/x86_64-linux-gnu/libfakeroot"
+mount -o remount,ro,bind "$root/usr/lib/x86_64-linux-gnu/libfakeroot"
+export DEBIAN_FRONTEND=noninteractive
+export FAKEROOTDONTTRYCHOWN=1
+unset DEBOOTSTRAP_DIR
+owner_args=()
+if [[ -s $stage/owners.new ]]; then
+    cp "$stage/owners.new" "$stage/owners.prev"
+    owner_args=(-i "$stage/owners.prev")
+fi
+exec fakeroot-sysv "${owner_args[@]}" -s "$stage/owners.new" -- bash scripts/trixie-configure "$root" "$1"

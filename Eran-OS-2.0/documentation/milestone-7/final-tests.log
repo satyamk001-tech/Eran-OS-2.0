@@ -1,0 +1,46 @@
+/usr/bin/python3 tests/test_guards.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.011s
+
+OK
+PYTHONPATH="/home/vboxuser/Eran OS 2.0/Eran-OS-2.0/build/tools/usr/lib/python3/dist-packages" LD_LIBRARY_PATH="/home/vboxuser/Eran OS 2.0/Eran-OS-2.0/build/tools/usr/lib/x86_64-linux-gnu" QT_QPA_PLATFORM_PLUGIN_PATH="/usr/lib/x86_64-linux-gnu/qt5/plugins" /usr/bin/python3 test.py
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support grabbing the keyboard
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support grabbing the keyboard
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support grabbing the keyboard
+This plugin does not support raise()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+PASS: all Street Pop SVG assets render
+PASS: Ctrl+K, command selection, notes, focus timer, background countdown and wallpaper cycling
+PASS: settings pages, search, shortcuts, panels, 27 dock configurations and artwork
+PASS: clock modes, wallpaper picker, accent swatches and dock animation
+PASS: top-level panel, dock, settings backgrounds and preference storage
+PASS: keyboard command, layout verification and invalid input rejection
+PYTHONPATH="/home/vboxuser/Eran OS 2.0/Eran-OS-2.0/build/tools/usr/lib/python3/dist-packages" LD_LIBRARY_PATH="/home/vboxuser/Eran OS 2.0/Eran-OS-2.0/build/tools/usr/lib/x86_64-linux-gnu" QT_QPA_PLATFORM_PLUGIN_PATH="/usr/lib/x86_64-linux-gnu/qt5/plugins" /usr/bin/python3 tests/test_apps.py
+This plugin does not support propagateSizeHints()
+PASS: Eran Files (This PC, Trash, Restore, Purge)
+PASS: Text Editor saved UTF-8 on first and subsequent saves
+PASS: Eran Task Manager (4 live processes)
+PASS: Eran Device Manager (7 live hardware sections)
+PASS: Eran Calculator (AST eval & UI)
+PASS: Eran Assistant (system queries, launcher, UI)
+PASS: Eran Updater & Recovery + Eran Photos (zoom, rotate, cycle)
+PASS: Eran Installer GUI & helpers (1 block disk(s) detected on host)

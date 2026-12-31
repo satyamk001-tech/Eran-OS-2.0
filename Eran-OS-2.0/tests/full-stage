@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tree=$(bash build.sh stage)
+root="${tree#Build tree: }/config/includes.chroot"
+for app in files task-manager device-manager calculator photos; do
+    test -x "$root/usr/bin/eran-$app"
+done
+test -x "$root/usr/lib/live/config/0029-eran-user"
+sh -n "$root/usr/lib/live/config/0029-eran-user"
+test ! -e "$root/usr/bin/eran-install-run"
+desktop-file-validate "$root"/usr/share/applications/eran-*.desktop
+echo "PASS Debian staging, application links and launchers"

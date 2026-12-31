@@ -1,0 +1,23 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+firmware=${1:-bios}
+mkdir -p build
+args=()
+case "$firmware" in
+    bios) ;;
+    uefi)
+        vars=$(mktemp build/ovmf-XXXXXX.fd)
+        trap 'rm -f "$vars"' EXIT
+        cp /usr/share/OVMF/OVMF_VARS_4M.fd "$vars"
+        args=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive "if=pflash,format=raw,file=$vars")
+        ;;
+    *) echo "Usage: tests/vm [bios|uefi] [QEMU options]" >&2; exit 2;;
+esac
+monitor=stdio
+if [[ ${ERAN_MONITOR_SOCKET:-0} == 1 ]]; then
+    monitor="unix:build/$firmware.sock,server=on,wait=off"
+fi
+qemu-system-x86_64 -accel tcg -cpu Nehalem -m 1536 -smp 2 -vga std -nic none -boot d \
+    -cdrom dist/Eran-OS-2.0-Afterglow-amd64.iso "${args[@]}" \
+    -serial file:build/"$firmware".log -monitor "$monitor" "${@:2}"

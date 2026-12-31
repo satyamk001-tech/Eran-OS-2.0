@@ -1,0 +1,68 @@
+QWidget { font-family: "Inter", "DejaVu Sans"; font-size:14px; color:#f5f6ff; }
+#panel { background:rgba(10,12,36,222); }
+#dock { background:rgba(21,24,48,216); border:1px solid rgba(255,255,255,58); border-radius:23px; }
+#divider { background:rgba(255,255,255,66); }
+#popup { background:#17192a; border:1px solid #494c64; border-radius:21px; }
+#card { background:#212437; border-radius:14px; }
+QLabel#quiet { color:#949bb8; font-size:11px; font-weight:600; }
+QLabel#sub { color:#bdc2da; font-size:13px; }
+QLabel#title { font-weight:700; font-size:23px; }
+QLabel#heading { font-weight:600; font-size:16px; }
+QPushButton, QToolButton { border:0; padding:10px 11px; border-radius:10px; background:#32364d; font-weight:500; }
+QPushButton:hover, QToolButton:hover {background:#424762;}
+QPushButton:focus,QToolButton:focus { outline: 1px solid #aab6ff; }
+QPushButton#nav {text-align:left; padding:13px;}
+QPushButton#plain, QPushButton#brand, QPushButton#nav, QToolButton, QPushButton#pin {background:transparent;}
+QPushButton#plain, QPushButton#brand {padding:5px 8px; font-size:13px; font-weight:600;}
+QPushButton#brand {font-size:15px; font-weight:700;}
+QPushButton#pin { padding:0; border-radius:15px; }
+QPushButton#round {padding:6px; border-radius:14px;}
+QPushButton#plain:hover,QPushButton#brand:hover,QPushButton#nav:hover,QPushButton#pin:hover,QToolButton:hover { background:rgba(255,255,255,28); }
+QPushButton:checked,QPushButton#nav:checked { background:@accent; color:white; }
+QLineEdit {padding:10px; background:#292d44; border:1px solid #515670; border-radius:11px;}
+QLineEdit:focus {border-color:@accent;}
+QScrollArea, QScrollArea QWidget { background:transparent; border:0; }
+QScrollBar:vertical {width:7px;background:#202236;}
+QScrollBar::handle:vertical {background:#5b617f; border-radius:3px; min-height:26px;}
+QToolTip {background:#222538; color:white; border:1px solid #53546e; padding:5px;}
+QMessageBox, QFileDialog, QCalendarWidget QWidget, QMenu, QAbstractItemView {background:#24273a; color:white; alternate-background-color:#313650;selection-background-color:@accent;}
+QCalendarWidget QToolButton {padding:3px;}
+QSlider::groove:horizontal {background:#414760; height:6px; border-radius:3px;}
+QSlider::sub-page:horizontal {background:@accent; border-radius:3px;}
+QSlider::handle:horizontal {background:white; width:16px; margin:-5px 0; border-radius:8px;}
+#panel {background:rgba(4,17,31,194);}
+#dock {background:rgba(35,55,76,202); border:1px solid rgba(224,241,255,88); border-radius:24px;}
+QPushButton#pin:hover {background:transparent;}
+QPushButton#timeface,QPushButton#dateface {background:transparent; color:#f6fbff; padding:0; border:0;}
+QPushButton#dateface:hover {color:#c8e4ff;}
+#popup {background:rgba(15,28,43,248); border:1px solid #435873; border-radius:23px;}
+#card {background:#203245;}
+QPushButton {background:#30465c; font-size:14px; font-weight:400;}
+QPushButton:hover {background:#46617c;}
+QPushButton#nav {padding:13px 10px;}
+QPushButton#nav:checked,QPushButton:checked {background:@accent; color:#fff;}
+QPushButton#quietButton {padding:7px 12px; border-radius:8px; font-size:13px; color:#e3eeff;}
+QLabel#active {color:#b1d8ff; font-size:13px; font-weight:600;}
+QLabel#sub {color:#bbcede;}
+QLabel#heading {font-weight:600;font-size:15px;}
+#divider {background:rgba(195,218,235,44);}
+QToolButton {border-radius:13px;}
+QLineEdit {background:#203448; border:1px solid #425d72;}
+QPushButton#dateface,QPushButton#timeface {outline:none;}
+#panel { background:rgba(8,12,34,206); }
+#dock {background:rgba(11,15,36,236); border:1px solid rgba(230,235,255,75); border-radius:27px;}
+#tools {background:rgba(8,12,34,164); border:1px solid rgba(220,231,255,62); border-radius:23px;}
+QPushButton#chip { background:transparent; padding:7px 9px; border-radius:17px;font-size:14px;font-weight:500;}
+QPushButton#chip:hover {background:rgba(255,255,255,30);}
+QPushButton#command {border-radius:15px; color:#e0e4fa; background:rgba(255,255,255,18); border:1px solid rgba(255,255,255,36);padding:3px 8px;font-size:12px;}
+QPushButton#command:hover {background:rgba(255,255,255,45);}
+#popup {background:rgba(15,18,39,249);border:1px solid #505573;}
+#card, QLineEdit, QPlainTextEdit {background:#202641;border:1px solid #394260; border-radius:14px;padding:9px;}
+#card {padding:0;}
+QLabel#countdown {font-size:66px; font-weight:bold;letter-spacing:-3px;}
+QPushButton#primary,QProgressBar::chunk {background:@accent;}
+QProgressBar {border:none; background:#303450; border-radius:3px;}
+QListWidget {background:transparent;border:0;outline:none;}
+QListWidget::item {padding:10px; border-radius:8px;}
+QListWidget::item:selected {background:@accent;}
+QListWidget::item:hover:!selected {background:#283050;}

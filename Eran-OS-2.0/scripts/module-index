@@ -1,0 +1,13 @@
+#!/bin/bash
+# Preserve the kernel's module precedence without listing unbundled drivers.
+set -euo pipefail
+root=${1:?root tree}
+source kernel/config
+src=/lib/modules/$K
+dst="$root/lib/modules/$K"
+cp "$src"/modules.builtin{,.modinfo} "$dst/"
+(cd "$dst"; find kernel -name '*.ko' -type f) >"$dst/bundled.list"
+grep -Fxf "$dst/bundled.list" "$src/modules.order" >"$dst/modules.order"
+rm "$dst/bundled.list"
+test "$(wc -l <"$dst/modules.order")" -eq "$(find "$dst/kernel" -name '*.ko' -type f | wc -l)"
+/usr/sbin/depmod -b "$root" "$K"
