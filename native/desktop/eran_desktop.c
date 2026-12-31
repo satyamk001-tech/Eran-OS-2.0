@@ -73,8 +73,8 @@ enum {
     DID_ACCENT_BASE = 60,
     DID_DOCK_BASE = 80,
     DID_CMD_BASE = 120,
-    DID_SYS_TOOL_BASE = 200,
-    DID_WIN_ITEM_BASE = 240
+    DID_SYS_TOOL_BASE = 400,
+    DID_WIN_ITEM_BASE = 440
 };
 
 typedef struct {
@@ -143,9 +143,9 @@ typedef struct {
     int cmd_selected;
 
     /* Discovered .desktop apps */
-    desktop_app_t apps[64];
+    desktop_app_t apps[256];
     int app_count;
-    int filtered_apps[64];
+    int filtered_apps[256];
     int filtered_count;
 
     /* Open windows */
@@ -203,7 +203,7 @@ static void scan_desktop_dir(desktop_state_t *st, const char *dir_path) {
     DIR *dp = opendir(dir_path);
     if (!dp) return;
     struct dirent *de;
-    while ((de = readdir(dp)) != NULL && st->app_count < 64) {
+    while ((de = readdir(dp)) != NULL && st->app_count < 248) {
         size_t nl = strlen(de->d_name);
         if (nl < 9 || strcmp(de->d_name + nl - 8, ".desktop") != 0) continue;
         char full[PATH_MAX];
@@ -251,8 +251,14 @@ static void refresh_apps(desktop_state_t *st) {
         {"Focus timer", "@focus", "focus"},
         {"Quick notes", "@notes", "notes"},
         {"Switch wallpaper", "@cycle", "swap"},
+        {"Toggle high contrast text", "@contrast", "settings"},
+        {"Lock screen", "@lock", "settings"},
     };
-    for (size_t i = 0; i < sizeof(BUILTINS) / sizeof(BUILTINS[0]) && st->app_count < 64; i++) {
+    for (size_t i = 0; i < sizeof(BUILTINS) / sizeof(BUILTINS[0]) && st->app_count < 256; i++) {
+        if (!strcmp(BUILTINS[i].cmd, "@lock") &&
+            (st->ram_mode || access("/run/live/medium", F_OK) == 0 ||
+             access("/usr/lib/eran/apt-refresh", X_OK) || access("/usr/bin/i3lock", X_OK) ||
+             access("/etc/pam.d/i3lock", R_OK))) continue;
         desktop_app_t *a = &st->apps[st->app_count++];
         snprintf(a->name, sizeof(a->name), "%s", BUILTINS[i].name);
         snprintf(a->exec_cmd, sizeof(a->exec_cmd), "%s", BUILTINS[i].cmd);
@@ -959,6 +965,19 @@ static void handle_action(desktop_state_t *st, int id) {
         if (strcmp(cmd, "@dock") == 0) { open_popup(st, POPUP_SETTINGS, SET_DOCK); return; }
         if (strcmp(cmd, "@focus") == 0) { open_popup(st, POPUP_FOCUS, -1); return; }
         if (strcmp(cmd, "@notes") == 0) { open_popup(st, POPUP_NOTES, -1); return; }
+        if (!strcmp(cmd, "@contrast")) {
+            eran_text_contrast_set(!eran_text_contrast_get());
+            dismiss_popup(st);
+            if (st->wall_win) eran_win_invalidate(st->wall_win);
+            if (st->panel_win) eran_win_invalidate(st->panel_win);
+            return;
+        }
+        if (!strcmp(cmd, "@lock")) {
+            dismiss_popup(st);
+            char *locker[] = {"/usr/bin/i3lock", "-c", "141728", NULL};
+            eran_spawn_detached(locker);
+            return;
+        }
         if (strcmp(cmd, "@cycle") == 0) { dismiss_popup(st); cycle_wallpaper(st); return; }
         dismiss_popup(st);
         launch_cmd_line(cmd);

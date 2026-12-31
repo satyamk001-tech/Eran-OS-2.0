@@ -19,3 +19,7 @@
 - **Networking**: `e1000`, `e1000e` (with `virtio_net` built into kernel)
 
 *Note: Wi-Fi, Bluetooth, audio (`pipewire`), and GPU DRM acceleration (`amdgpu`/`i915`/`nouveau`) are targeted by the full Debian 13 `live-build` recipe (`system/packages`, `build.sh`) and are not bundled in the compact RAM edition.*
+
+## Debian 13.8 development media
+
+QEMU TCG with standard VGA and a USB tablet displayed the combined image's graphical installer and the live desktop. These checks did not exercise real Wi-Fi, Bluetooth, a webcam, a physical GPU or audio hardware. The Debian live image provides kernel 6.12.117+deb13-amd64.

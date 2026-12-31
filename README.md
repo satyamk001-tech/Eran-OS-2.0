@@ -1,17 +1,57 @@
-# Eran OS 2.0 · Afterglow
+# ERAN OS 2.0 · Afterglow
 
-**Eran OS 2.0 ("Afterglow")** is a pure **C11** (`-std=c11 -Wall -Wextra -Werror -O2`) `x86_64` Linux distribution and custom desktop environment (**EDE — Eran Desktop Environment**). Built directly over X11, Cairo, PangoCairo, `librsvg`, `libpng16`, and `libjpeg`—with C11 build/fetch utilities, POSIX `sh` initramfs wrappers, a compact **102 MiB** (`238,458` initrd cpio blocks) hybrid BIOS + UEFI bootable live ISO, a dual-firmware GPT disk installer, and pure-C QMP QEMU verification harnesses—Eran OS runs natively without Python or Qt runtimes.
+> **ERAN OS** — **Execution and Resource Administration Nucleus (Operating System)**  
+> **Version:** `2.0` · **Codename:** `Afterglow` · **Architecture:** `x86_64` (`amd64`) · **Desktop:** `EDE` (**Eran Desktop Environment**)
+
+**ERAN OS 2.0 ("Afterglow")** is a pure **C11** (`-std=c11 -Wall -Wextra -Werror -O2`) `x86_64` Linux operating system distribution and custom desktop environment (**EDE — Eran Desktop Environment**). Built directly over **X11**, **Cairo**, **PangoCairo**, **`librsvg`**, **`libpng16`**, and **`libjpeg`**—alongside C11 build/fetch utilities, POSIX `sh` initramfs wrappers, a compact hybrid BIOS + UEFI bootable live ISO, a dual-firmware GPT disk installer, Debian 13 (`trixie`) live/installer image pipelines, and pure-C QMP QEMU verification harnesses—ERAN OS runs natively with zero Python or Qt runtime dependencies.
 
 > [!WARNING]
-> **Development Image Notice:** Run and install this image only inside a disposable virtual machine with a dedicated empty virtual disk. The installer overwrites the selected target disk, and the compact RAM edition has no authenticated desktop login or production package repository service. See [INSTALL.md](INSTALL.md) and [SECURITY.md](SECURITY.md).
+> **Development Image Notice:** Run and install these development images only inside a disposable virtual machine with a dedicated empty virtual disk. The compact disk installer overwrites the selected target disk, and the compact RAM edition uses automatic login without a production package repository or password lock screen. See [INSTALL.md](INSTALL.md) and [SECURITY.md](SECURITY.md).
 
 ---
 
-## Screenshots
+## Table of Contents
+
+- [Full Form & Identity](#full-form--identity)
+- [Screenshots & Visual Evidence](#screenshots--visual-evidence)
+- [System Architecture](#system-architecture)
+- [Pure C11 Stack Overview](#pure-c11-stack-overview)
+- [Built-in C11 Applications](#built-in-c11-applications)
+- [Desktop Customization & Keyboard Shortcuts](#desktop-customization--keyboard-shortcuts)
+- [Build Editions & ISO Profiles](#build-editions--iso-profiles)
+- [Quick Start (Compact Build)](#quick-start-compact-build)
+- [Complete Makefile Reference](#complete-makefile-reference)
+- [Automated Verification & CI](#automated-verification--ci)
+- [Hardware & Kernel Driver Support](#hardware--kernel-driver-support)
+- [Security & Privilege Separation](#security--privilege-separation)
+- [Repository Structure](#repository-structure)
+- [Documentation Index](#documentation-index)
+
+---
+
+## Full Form & Identity
+
+| Term | Meaning | Scope |
+|---|---|---|
+| **ERAN OS** | **Execution and Resource Administration Nucleus (Operating System)** | Core OS distribution, init/boot pipeline, native system engine, and utilities |
+| **EDE** | **Eran Desktop Environment** | Custom C11 X11/Cairo/Pango desktop shell (`eran-desktop`), dock, panel, palette, and settings |
+| **Afterglow** | Release codename for **ERAN OS 2.0** | Dark navy/slate visual identity paired with the Street Pop SVG icon theme |
+
+---
+
+## Screenshots & Visual Evidence
+
+### Compact Desktop & Street Pop Theme
 
 | Desktop & App Launcher | Settings & Customization | Street Pop Icon Pack |
 |---|---|---|
-| ![Eran OS Desktop](Eran-Desktop.png) | ![Eran OS Settings](Eran-Settings.png) | ![Street Pop Icons](Eran-StreetPop.png) |
+| ![ERAN OS Desktop](Eran-Desktop.png) | ![ERAN OS Settings](Eran-Settings.png) | ![Street Pop Icons](Eran-StreetPop.png) |
+
+### Debian 13.8 Live & Combined Installer Previews
+
+| Debian Live Desktop (UEFI) | Graphical Debian Installer | Compact Task Manager (UEFI Installed) |
+|---|---|---|
+| ![Debian Live UEFI Desktop](documentation/debian-live/uefi-desktop.png) | ![Debian Installer Modules](documentation/installer/modules.png) | ![Installed Task Manager](documentation/installer/compact-task-manager.png) |
 
 ---
 
@@ -19,52 +59,55 @@
 
 ```mermaid
 flowchart TB
-    FW["Firmware: Legacy BIOS (SeaBIOS / i386-pc) & UEFI (OVMF / BOOTX64.EFI)"] --> GRUB["GRUB2: boot/grub.cfg (Live) & scripts/bios-disk.cfg (Installed GPT)"]
-    GRUB --> KERNEL["Linux Kernel 7.0.0-56-generic (x86_64) + zstd Initramfs"]
-    KERNEL --> INITLIVE["initramfs/init (Live RAM + udhcpc + modprobe)"]
+    FW["Firmware: Legacy BIOS (SeaBIOS / i386-pc) & UEFI (OVMF / BOOTX64.EFI)"] --> GRUB["GRUB2: boot/grub.cfg (Live), scripts/bios-disk.cfg (Installed GPT), boot/trixie*.cfg"]
+    GRUB --> KERNEL["Linux Kernel: 7.0.0-56-generic (Compact) / 6.12.117+deb13-amd64 (Debian 13.8)"]
+    KERNEL --> INITLIVE["initramfs/init (Live RAM + depmod/modprobe + udhcpc)"]
     KERNEL --> INITDISK["initramfs/init-disk -> ext4 LABEL=ERAN_ROOT -> initramfs/init-installed"]
+    KERNEL --> DEBLIVE["Debian Live Root (SquashFS + live-boot + LightDM)"]
     INITLIVE --> XORG["Display Stack: Xorg (fbdev / evdev) + JWM (system/jwm.xml)"]
     INITDISK --> XORG
+    DEBLIVE --> XORG
     XORG --> EDE["EDE Shell: native/desktop/eran_desktop.c (/usr/bin/eran-desktop)"]
     EDE --> UI["Street Pop C11 UI Toolkit: native/ui/eran_ui.c + eran_cfg.c"]
     UI --> APPS["8 C11 GUI Apps: native/apps/*.c (/usr/bin/eran-*)"]
     APPS --> ENG["C11 System Engine: native/eran_*.c + liberan_native.so + eran-sys"]
-    ENG --> LINUX["Linux Interfaces: /proc, /sys, statvfs, xrandr, wmctrl, ip, blkid"]
+    ENG --> LINUX["Linux Interfaces: /proc, /sys, statvfs, xrandr, lspci, ip, blkid, dpkg/apt"]
 ```
 
-Eran OS 2.0 is organized into six tightly scoped layers (see [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md)):
+ERAN OS 2.0 is organized into six tightly scoped layers (see [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md)):
 
-1. **Boot & Firmware ([`boot/grub.cfg`](boot/grub.cfg), [`scripts/efi`](scripts/efi), [`scripts/bios-disk.cfg`](scripts/bios-disk.cfg))**
+1. **Boot & Firmware ([`boot/grub.cfg`](boot/grub.cfg), [`boot/trixie.cfg`](boot/trixie.cfg), [`boot/trixie-install.cfg`](boot/trixie-install.cfg), [`scripts/efi`](scripts/efi), [`scripts/bios-disk.cfg`](scripts/bios-disk.cfg))**
    - Hybrid ISO bootable under both **Legacy BIOS** (`grub-mkrescue` + `i386-pc`) and **UEFI** (standalone `BOOTX64.EFI`).
-   - GRUB menu provides `"Try Eran OS 2.0  /  Afterglow"`, `"Eran Recovery  /  text console"`, `"Hardware diagnostics  /  serial console"`, `"Restart"`, and `"Shut down"`.
-   - Installed GPT disks boot via a **1 MiB** BIOS Boot partition, a **64 MiB** FAT32 EFI System Partition (`/EFI/BOOT/BOOTX64.EFI`), and an `ext4` root volume (`LABEL=ERAN_ROOT`).
+   - Compact GRUB menu provides `"Try Eran OS 2.0  /  Afterglow"`, `"Eran Recovery  /  text console"`, `"Hardware diagnostics  /  serial console"`, `"Restart"`, and `"Shut down"`.
+   - Combined Debian installer ISO defaults to live boot and exposes `"Install Eran OS 2.0  /  Debian graphical installer"` via hotkey **I**.
+   - Installed compact GPT disks boot via a **1 MiB** BIOS Boot partition, a **64 MiB** FAT32 EFI System Partition (`/EFI/BOOT/BOOTX64.EFI`), and an `ext4` root volume (`LABEL=ERAN_ROOT`).
 2. **Kernel & Initramfs ([`kernel/`](kernel), [`initramfs/`](initramfs), [`scripts/desktop`](scripts/desktop))**
-   - Compact ISO bundles Linux `7.0.0-56-generic` (`x86_64`) alongside essential storage, HID, NLS, filesystem, and network modules (`ahci`, `nvme*`, `usb-storage`, `virtio_blk`, `psmouse`, `hid*`, `usbhid`, `isofs`, `overlay`, `nls_*`, `e1000*`, `virtio_net`) indexed via `depmod`.
-   - [`initramfs/init`](initramfs/init) mounts pseudo-filesystems, loads kernel drivers, configures loopback and DHCP (`udhcpc`), and launches EDE as `eran` (UID `1000`).
-   - [`initramfs/init-disk`](initramfs/init-disk) locates `LABEL=ERAN_ROOT` via `blkid`, mounts `ext4`, and hand-offs via `switch_root` to `/sbin/init` ([`initramfs/init-installed`](initramfs/init-installed)) with `tmpfs` `/tmp` and `/run`.
+   - Compact ISO bundles Linux `7.0.0-56-generic` (`x86_64`) alongside essential storage, HID, NLS, filesystem, and network modules indexed via `depmod`.
+   - [`initramfs/init`](initramfs/init) mounts pseudo-filesystems, loads drivers, configures loopback and DHCP (`udhcpc`), and starts EDE as `eran` (UID `1000`).
+   - [`initramfs/init-disk`](initramfs/init-disk) locates `LABEL=ERAN_ROOT` via `blkid`, mounts `ext4`, and transfers execution via `switch_root` to `/sbin/init` ([`initramfs/init-installed`](initramfs/init-installed)) with ephemeral `tmpfs` `/tmp` and `/run`.
 3. **Display & Window Session ([`system/start-ede`](system/start-ede), [`system/jwm.xml`](system/jwm.xml), [`system/eran-session`](system/eran-session))**
-   - Starts Xorg (`fbdev`), `evdev` input drivers, JWM, and `eran-desktop --eran-session`.
+   - Starts Xorg (`fbdev` over `simpledrm`), `evdev` input drivers, JWM, and `eran-desktop --eran-session`.
    - Supports bilingual **English + Hindi (InScript)** XKB keyboard layout switching (`setxkbmap` / **Alt+Shift**) with Noto Devanagari font fallback.
 4. **C11 Street Pop Toolkit & Config ([`native/ui/eran_ui.c`](native/ui/eran_ui.c), [`native/ui/eran_cfg.c`](native/ui/eran_cfg.c))**
    - Native X11 window management (`XCreateWindow`, XIM/XIC UTF-8 key events, `_NET_WM_*` hints, `override_redirect` popups, multi-window event loop) paired with double-buffered Cairo rendering, PangoCairo font layout (`"Inter, DejaVu Sans, Noto Sans Devanagari"`), and `librsvg` / `libpng16` / `libjpeg` decoding.
    - Supports both interactive X11 execution and headless offscreen PNG capture (`ERAN_WIN_OFFSCREEN`) for automated testing and previews.
-   - Persists preferences in `$HOME/.config/Eran/Desktop.conf` via `[General]` INI parsing.
+   - Persists preferences (accents, dock position/size, clock mode, wallpaper, keyboard layouts, high-contrast text) in `$HOME/.config/Eran/Desktop.conf`.
 5. **Eran Desktop Environment ([`native/desktop/eran_desktop.c`](native/desktop/eran_desktop.c), [`desktop/assets/`](desktop/assets))**
-   - Owns the multi-mode wallpaper canvas, top bar, customizable dock (**Left / Bottom / Right**, **36 / 48 / 56 px**), `.desktop` launcher cache, active window switcher (`wmctrl`), global Command Palette (`SIGUSR1` / `Super+Space`), App Launcher (`SIGUSR2` / `Super+A`), Focus Timer, Quick Notes, Calendar, Quick Settings, and Control Center (`Settings`).
+   - Owns the multi-mode wallpaper canvas, top panel, customizable dock (**Left / Bottom / Right**, **36 / 48 / 56 px**), `.desktop` launcher cache, active window switcher (`wmctrl`), global Command Palette (`SIGUSR1` / `Super+Space`), App Launcher (`SIGUSR2` / `Super+A`), Focus Timer, Quick Notes, Calendar, Quick Settings, and Control Center (`Settings`).
 6. **C11 System Engine & Applications ([`native/eran_native.h`](native/eran_native.h), [`native/apps/`](native/apps))**
-   - All utilities read live Linux `/proc`, `/sys`, `statvfs`, `xrandr`, `lspci`, `ip`, `wpctl`, `wmctrl`, and `blkid` interfaces with no fabricated metrics.
+   - All applications read live Linux `/proc`, `/sys`, `statvfs`, `xrandr`, `lspci`, `ip`, `wmctrl`, `blkid`, `dpkg`, and `apt` interfaces directly with zero fabricated metrics.
 
 ---
 
 ## Pure C11 Stack Overview
 
-| Component | Source Files | Compiled Binary / Library | Responsibility |
+| Component | Source Files | Compiled Output | Responsibility |
 |---|---|---|---|
-| **Core Engine** | `native/eran_util.c`, `eran_calc.c`, `eran_sysmon.c`, `eran_devmgr.c`, `eran_cli.c` | `native/liberan_native.so`, `native/eran-sys` | Safe recursive-descent math parser (`eran_calc_eval`), `/proc` delta CPU/memory/uptime/network/process scanners (`eran_scan_procs`, `eran_read_meminfo`), `/sys` hardware inventory |
+| **Core Engine** | `native/eran_util.c`, `eran_calc.c`, `eran_sysmon.c`, `eran_devmgr.c`, `eran_cli.c` | `native/liberan_native.so`, `native/eran-sys` | Recursive-descent math evaluator (`eran_calc_eval`), `/proc` delta CPU/memory/uptime/network/process scanners (`eran_scan_procs`, `eran_read_meminfo`), `/sys` hardware inventory |
 | **UI Toolkit & Config** | `native/ui/eran_ui.c`, `eran_ui.h`, `eran_cfg.c`, `eran_cfg.h` | Linked into desktop & apps | X11/Cairo/Pango/`librsvg` widgets, tables, text views, offscreen PNG mode, INI config |
-| **Desktop Shell** | `native/desktop/eran_desktop.c` | `build/bin/eran-desktop` | Wallpaper engine, top panel, dock, Command Palette (`SIGUSR1`), App Launcher (`SIGUSR2`), Settings, Notes, Focus Timer, XKB switcher |
-| **Build & Fetch Tools** | `native/tools/eran_fetch.c`, `eran_manifest.c`, `eran_pack_theme.c`, `eran_trixie_fetch.c`, `eran_gallery.c`, `eran_sha256.c` | `build/bin/eran-*` | Threaded `apt-cache` + `curl` `.deb` downloader with FIPS 180-4 SHA-256 verification, shared-library runtime manifest collector, SVG theme packer, asset gallery renderer |
-| **Test Harnesses** | `native/tests/test_c_apps.c`, `eran_vm.c`, `verify_vm_c.c`, `ui_vm_c.c` | `build/bin/test_c_apps`, `verify_vm`, `ui_vm` | Offscreen UI/unit test suite (9 suites) + QMP QEMU automation with synchronous key events & RGB pixel checks |
+| **Desktop Shell** | `native/desktop/eran_desktop.c` | `build/bin/eran-desktop` | Wallpaper engine, top panel, dock, Command Palette (`SIGUSR1`), App Launcher (`SIGUSR2`), Settings, Notes, Focus Timer, XKB switcher, high-contrast toggle |
+| **Build, Fetch & Repo Tools** | `native/tools/eran_fetch.c`, `eran_manifest.c`, `eran_pack_theme.c`, `eran_trixie_fetch.c`, `eran_apt_refresh.c`, `eran_monitor.c`, `eran_gallery.c`, `eran_sha256.c` | `build/bin/eran-*` | Threaded `apt-cache` + `curl` `.deb` fetcher with FIPS 180-4 SHA-256 verification, Debian archive verifier, scoped APT refresh helper, shared-library manifest collector, SVG theme packer, QMP/UNIX socket monitor, asset sheet renderer |
+| **Test Harnesses** | `native/tests/test_c_apps.c`, `eran_vm.c`, `verify_vm_c.c`, `ui_vm_c.c`, `trixie_vm.c`, `installer_vm.c` | `build/bin/test_c_apps`, `verify_vm`, `ui_vm`, `trixie_vm`, `installer_vm` | Offscreen UI/unit test suite (9 suites) + QMP QEMU automation with synchronous key events, OVMF UEFI support & RGB pixel verification |
 
 ---
 
@@ -78,22 +121,24 @@ Eran OS 2.0 is organized into six tightly scoped layers (see [ARCHITECTURE.md](A
 | **Eran Calculator** | [`native/apps/calc.c`](native/apps/calc.c) | — | Standard & scientific calculator (`+`, `-`, `*`, `/`, `%`, `^`, `sqrt`, `sin`/`cos`/`tan` [deg], `log`, `ln`, `abs`, `pi`, `e`) powered by `eran_calc_eval` | **VM Tested** |
 | **Eran Photos** | [`native/apps/photos.c`](native/apps/photos.c) | `[image path]` | PNG, JPEG, and SVG viewer with zoom controls, 90° rotation, directory next/previous cycling, and **Set Wallpaper** integration | **VM Tested** |
 | **Eran Assistant** | [`native/apps/assistant.c`](native/apps/assistant.c) | — | Offline system-aware assistant querying live `/proc`, `/sys`, storage, network state, and launching Eran apps | **VM Tested** |
-| **Eran Updater & Recovery** | [`native/apps/updater.c`](native/apps/updater.c) | — | Unclipped **Packages** (`/etc/eran-packages.txt`, threaded HTTPS `curl` check) and **Recovery** tabs (user folder repair, config reset backup, support bundle export) | **VM Tested** |
+| **Eran Updater & Recovery** | [`native/apps/updater.c`](native/apps/updater.c) | — | **Packages** (`/etc/eran-packages.txt`, `dpkg` queries, APT upgrade previews, `pkexec` + `eran_apt_refresh` on installed Debian, threaded HTTPS `curl` check) and **Recovery** tabs (user folder repair, config reset backup, support bundle export) | **VM Tested** |
 | **Eran OS Installer** | [`native/apps/installer.c`](native/apps/installer.c), [`eran-install-run.c`](applications/eran-installer/eran-install-run.c) | GUI, `--auto` | Target eligibility guards (`eran_validate_target` checks whole-disk/mount/swap/holder/ro/size), GPT `sfdisk`, 64 MiB FAT32 ESP (`BOOTX64.EFI`), `ext4` root, and `grub-bios-setup` | **VM Tested** |
-| **Eran Terminal** | [`system/packages`](system/packages) | `Ctrl+Alt+T` | Configured `xterm` wrapper | **VM Tested** |
+| **Eran Terminal** | [`system/packages`](system/packages), [`scripts/desktop`](scripts/desktop) | `Ctrl+Alt+T` | Configured `xterm` wrapper (compact) / `xfce4-terminal` link (Debian profile) | **VM Tested** |
 
 ---
 
 ## Desktop Customization & Keyboard Shortcuts
 
-- **Command Palette (`SIGUSR1`)** supports launching `.desktop` applications plus built-in commands `@keyboard`, `@appearance`, `@dock`, `@focus`, `@notes`, and `@cycle`.
-- **Street Pop Theme ([`desktop/assets/`](desktop/assets))**: 8 color accents, **3 clock display modes**, **3 dock positions** (`Left`, `Bottom`, `Right`), **3 dock icon sizes** (`36`, `48`, `56 px`), and bundled high-resolution wallpapers (`horizon.png`, `Afterglow`, etc.).
+- **Command Palette (`SIGUSR1` / `Super+Space` / `Ctrl+K`)** launches `.desktop` applications and built-in shell commands (`@keyboard`, `@appearance`, `@dock`, `@focus`, `@notes`, `@cycle`, plus high-contrast text search and `i3lock` Lock Screen on installed Debian sessions).
+- **Street Pop Theme ([`desktop/assets/`](desktop/assets))**: 8 color accents, **3 clock display modes**, **3 dock positions** (`Left`, `Bottom`, `Right`), **3 dock icon sizes** (`36`, `48`, `56 px`), high-contrast text mode, and bundled wallpapers (`afterglow.png`, `alpine.png`, `horizon.png`).
 
 | Shortcut | Action |
 |---|---|
 | `Super+Space` / `Ctrl+K` | Open global **Command Palette** (`SIGUSR1`) |
 | `Super+A` | Open **Applications Launcher** (`SIGUSR2`) |
-| `Ctrl+Alt+T` | Launch **Eran Terminal** (`xterm`) |
+| `Super+E` | Launch **Eran Files** |
+| `Super+D` | Toggle **Show Desktop** |
+| `Ctrl+Alt+T` | Launch **Eran Terminal** |
 | `Ctrl+Shift+F` | Toggle **Focus Timer** |
 | `Ctrl+Shift+N` | Toggle **Quick Notes** |
 | `Alt+Shift` | Toggle active XKB keyboard layout (**English** ↔ **Hindi InScript**) |
@@ -101,18 +146,29 @@ Eran OS 2.0 is organized into six tightly scoped layers (see [ARCHITECTURE.md](A
 
 ---
 
-## Quick Start
+## Build Editions & ISO Profiles
+
+| Edition / Profile | Entrypoint | Privileges | Firmware & Kernel | Notes & Status |
+|---|---|---|---|---|
+| **Compact RAM + Installer ISO** | `build-eran.sh` / `make iso` | Rootless | BIOS + UEFI (`7.0.0-56-generic`) | **Build Verified & VM Tested** (`~102 MiB` ISO; EDE + 8 C apps + GPT/UEFI/BIOS disk installer; zero Python runtime) |
+| **Debian 13.8 Live-Only Preview** | `make debian-live` (`scripts/trixie-live`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (`862 MiB` live ISO; verified 841 signed Debian packages, GStreamer PTP capabilities, BIOS + UEFI QEMU desktop & Calculator) |
+| **Combined Debian 13.8 Live + Installer** | `make debian-installer` (`scripts/trixie-di`) | Rootless (user/mount ns + `fakeroot`) | BIOS + UEFI (`6.12.117+deb13-amd64`) | **Build Verified & VM Tested** (live desktop BIOS + UEFI; pressing **I** in GRUB launches graphical Debian Installer with 380 local d-i udebs; full target-disk Debian install untested due to workspace disk limits) |
+| **Full Privileged Debian 13 `live-build`** | `sudo bash build.sh` / `.github/workflows/eran-2.yml` | Root (`sudo` / container) | BIOS + UEFI | **Staged & Validated** (`bash tests/full-stage` passes; `system/packages` adds Firefox ESR, VLC, PipeWire, NetworkManager, Bluetooth, `i3lock`, Synaptic; `system/developer.packages` adds C/C++ headers) |
+
+---
+
+## Quick Start (Compact Build)
 
 ### Prerequisites (Ubuntu 26.04 `x86_64` Compact Build)
 
 Rootless builds (`build-eran.sh`) require no `sudo` or KVM and use staged libraries/headers from `apt-get` downloads:
 
 - **Host Tools**: `gcc` (C11, tested on `15.2.0`), `make`, `bash`, `curl`, `dpkg-deb`, `cpio`, `zstd`, `grub-mkrescue`, `xorriso`, `busybox-static`, `depmod`, `desktop-file-utils`
-- **Kernel Modules**: `/lib/modules/7.0.0-56-generic` (or matching `kernel/config`)
+- **Kernel Modules**: `/lib/modules/7.0.0-56-generic` (matching `kernel/config`)
 - **C Development Headers**: Staged into `build/dev/` from [`system/dev.packages`](system/dev.packages) via `make dev-deps` (X11, XCB, Cairo, Pixman, Pango, GLib, HarfBuzz, FriBidi, `librsvg2`, `gdk-pixbuf`, `libpng`, `libjpeg`, `freetype2`, `fontconfig`)
 - **QEMU Verification**: `qemu-system-x86_64`, `qemu-img`, and `OVMF` UEFI firmware (`ovmf`)
 
-### Build, Test & Run Workflow
+### Build, Test & Boot Workflow
 
 ```bash
 # 1. Stage runtime userspace libraries (build/tools) and C -dev headers (build/dev)
@@ -124,7 +180,7 @@ make check-source
 # 3. Compile C tools, native engine, desktop shell, 8 apps, and run all 9 offscreen C tests
 make tools test
 
-# 4. Build the 102 MiB hybrid BIOS + UEFI ISO and verify its SHA-256 checksum
+# 4. Build the compact hybrid BIOS + UEFI ISO and verify its SHA-256 checksum
 make iso       # or `make release` to run `test`, build ISO, and verify SHA-256
 
 # 5. Boot interactively in QEMU
@@ -132,46 +188,68 @@ make run       # Legacy BIOS (SeaBIOS)
 make run-uefi  # UEFI (OVMF)
 ```
 
-Artifacts written to `dist/`:
-- `dist/Eran-OS-2.0-Afterglow-amd64.iso` (`102 MiB`, SHA-256 `88cb16b24c4f93e6dfc50883084797cdb05646963e001423e63fad9db8ce8796`)
-- `dist/Eran-OS-2.0-Afterglow-amd64.iso.sha256`
-- `dist/Eran-OS-2.0-packages.txt`
-- `dist/Eran-OS-2.0-build.log`
+Build outputs are written to `dist/`:
+- `dist/Eran-OS-2.0-Afterglow-amd64.iso` (+ `.sha256`, `-packages.txt`, `-build.log`)
+
+---
+
+## Complete Makefile Reference
+
+| Target | Purpose |
+|---|---|
+| `make dependencies` / `make dev-deps` | Fetch staged runtime `.deb` packages (`build/tools`) and C `-dev` headers (`build/dev`) via `eran-fetch` |
+| `make configure` / `make kernel` / `make bootloader` | Verify host tools, extract & SHA-256 check Linux kernel package, check GRUB scripts |
+| `make native` / `make tools` / `make desktop` / `make applications` | Compile `liberan_native.so` + `eran-sys`, build utilities (`build/bin/eran-*`), `eran-desktop`, and all 8 C11 GUI apps |
+| `make check-source` | Run `bash -n`, `sh -n`, `grub-script-check`, and `gcc -std=c11 -Wall -Wextra -Werror -fsyntax-only` across every source file |
+| `make test` | Build and run `./build/bin/test_c_apps` (9 offscreen C unit/GUI suites + `eran-sys` CLI checks) |
+| `make iso` / `make release` | Build compact hybrid BIOS + UEFI ISO (`build-eran.sh`) and verify SHA-256 checksum |
+| `make run` / `make run-uefi` | Boot the compact ISO interactively in QEMU SeaBIOS or OVMF UEFI (`tests/vm`) |
+| `make test-ui` / `make test-keyboard` | Run pure-C QMP UI & bilingual English/Hindi XKB verification (`build/bin/ui_vm`) |
+| `make test-vm-offline` / `make test-vm` | Run automated virtual disk install, Task Manager, UEFI/BIOS boot & `ext4` persistence checks (`build/bin/verify_vm`) |
+| `make debian-plan` / `make debian-live` | Resolve & fetch signed Debian 13.8 package plan and build live-only Debian ISO (`scripts/trixie-live`) |
+| `make debian-installer` / `make probe-installer` | Fetch local Debian Installer udebs (`scripts/trixie-di-fetch`), build combined ISO (`scripts/trixie-di`), and probe graphical installer |
+| `make test-trixie` / `make test-trixie-uefi` | Boot Debian 13.8 live-only ISO in diskless QEMU (BIOS / UEFI) and verify desktop + Calculator |
+| `make test-installer-live` / `make test-installer-live-uefi` | Boot combined Debian ISO live entry in QEMU (BIOS / UEFI) and verify desktop + Calculator |
+| `make test-capabilities` | Verify exact GStreamer PTP helper capabilities, owner, and mode inside both Debian ISOs |
+| `make clean` | Remove transient `build/` and `out/` artifacts while preserving `build/debs` and `build/tools` caches |
 
 ---
 
 ## Automated Verification & CI
 
-### Local Pure-C Test Targets
-
-```bash
-make test             # Builds & runs ./build/bin/test_c_apps (9 offscreen C suites + CLI checks)
-make test-ui          # Boots QEMU BIOS diskless ISO and verifies UI & bilingual Hindi/English XKB via QMP
-make test-keyboard    # Alias for make test-ui (includes XKB InScript + Alt+Shift Latin/Devanagari check)
-make test-vm-offline  # Boots QEMU UEFI/BIOS, installs to virtual disk, checks Task Manager & cross-reboot persistence
-make test-vm          # Full QEMU verification suite including live DHCP/DNS checks (requires outbound VM networking)
-bash tests/full-stage # Validates Debian 13 staging tree, C binary links, and desktop launchers
-```
-
-`ui_vm` captures annotated screenshots in `build/ui/` (including `calc.png`, `result.png`, `device.png`, `pci.png`, `photos.png`, `updater.png`, `assistant.png`, `install.png`, `editor.png`, and `bilingual.png`) and validates direct RGB pixel regions via `libpng16`.
-
 ### GitHub Actions Workflows
 
-- [`.github/workflows/eran-checks.yml`](.github/workflows/eran-checks.yml) — Installs C toolchain + X11/Cairo/Pango/`librsvg` dev libraries, compiles C desktop/apps (`make check-source desktop applications`), runs `make test`, and checks Debian staging (`bash tests/full-stage`) on pushes and pull requests.
-- [`.github/workflows/eran-2.yml`](.github/workflows/eran-2.yml) — Manual (`workflow_dispatch`) Debian 13 (`trixie`) container `live-build` (`build.sh`) + QEMU boot screenshot verification (`vm-check.sh`).
+- [`.github/workflows/eran-checks.yml`](.github/workflows/eran-checks.yml) — Runs on pushes and pull requests: installs C toolchain + X11/Cairo/Pango/`librsvg` dev packages, runs `make check-source desktop applications`, `make test`, and `bash tests/full-stage`.
+- [`.github/workflows/eran-2.yml`](.github/workflows/eran-2.yml) — Manual (`workflow_dispatch`) Debian 13 (`trixie`) container `live-build` (`build.sh`) + `vm-check.sh` boot screenshot artifact capture.
 
-For exact test runs, ISO hashes, and caveats, see [TEST_RESULTS.md](TEST_RESULTS.md).
+### Verification Scope
+
+- **Compact ISO**: `make check-source`, `make tools test` (9 offscreen C suites), `bash tests/full-stage`, `make test-vm-offline` (virtual disk install, UEFI & BIOS boot, Task Manager process grid, `persist.txt` persistence), and `make test-ui` (QMP mouse/keyboard + bilingual XKB switching) have all passed on verified builds.
+- **Debian 13.8 Previews**: `make test-capabilities`, `make test-trixie`, `make test-trixie-uefi`, `make test-installer-live`, `make test-installer-live-uefi`, and `make probe-installer` verified live desktop, Calculator, and installer component loading in QEMU.
+- **Not Yet Verified**: Physical bare-metal PCs, USB stick flashing, hardware GPU/audio/Wi-Fi/Bluetooth, and full end-to-end target-disk Debian Installer execution (see [TEST_RESULTS.md](TEST_RESULTS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md)).
 
 ---
 
-## Two Build Editions
+## Hardware & Kernel Driver Support
 
-| Feature | Compact RAM + Installer Edition (`build-eran.sh`) | Full Debian 13 Live-Build (`build.sh`) |
-|---|---|---|
-| **Privileges required** | Rootless (`make iso`) | Requires `sudo` / root inside Debian 13 (`trixie`) VM or container |
-| **Firmware support** | Hybrid Legacy BIOS + UEFI (`grub-mkrescue` + `BOOTX64.EFI`) | Hybrid BIOS + UEFI (`live-build` / `isolinux` + GRUB EFI) |
-| **Desktop & Applications** | Pure-C11 EDE (`eran-desktop`), Files, Editor, Task Manager, Device Manager, Calculator, Photos, Assistant, Updater, Installer, Terminal | Same C11 EDE + applications, plus full [`system/packages`](system/packages) suite (Firefox ESR, VLC, PipeWire, NetworkManager, Bluetooth, `i3lock`, Synaptic) |
-| **Status** | **Build Verified & VM Tested** (QEMU BIOS & UEFI, `102 MiB` ISO) | `build.sh stage` / `bash tests/full-stage` verified; full `lb build` targeted for CI ([`eran-2.yml`](.github/workflows/eran-2.yml)) |
+- **Compact Kernel**: Linux `7.0.0-56-generic` (`x86_64`)
+- **Debian 13.8 Kernel**: Linux `6.12.117+deb13-amd64` (`x86_64`)
+- **Bundled Compact Drivers (`scripts/desktop` / `build-eran.sh`)**:
+  - **Input**: `psmouse`, `hid`, `hid-generic`, `usbhid`
+  - **Storage**: `ahci`, `libahci`, `nvme`, `nvme-core`, `nvme-auth`, `nvme-keyring`, `hkdf`, `usb-storage`, `uas` (plus `virtio_blk` built in)
+  - **Filesystems**: `isofs`, `overlay`, `nls_iso8859-1`, `nls_utf8` (with `ext4`, `vfat`, `squashfs`, `nls_cp437` built in)
+  - **Networking**: `e1000`, `e1000e` (with `virtio_net` built in)
+- **Full Debian Profile (`system/packages`)**: Targets PipeWire audio, NetworkManager/Wi-Fi, Bluetooth, and desktop GPU DRM drivers (`amdgpu`/`i915`/`nouveau`). See [HARDWARE.md](HARDWARE.md).
+
+---
+
+## Security & Privilege Separation
+
+- **Unprivileged Graphical Session**: Early boot runs as `root` in initramfs, then switches to UID `1000` (`eran` or installed username) for JWM and `eran-desktop`.
+- **Isolated Xorg**: [`system/start-ede`](system/start-ede) generates a per-session random `MIT-MAGIC-COOKIE-1` in `$XDG_RUNTIME_DIR/auth` (`0600`) and launches Xorg with `-nolisten tcp`.
+- **Compact Installer Guard (`eran-install-run.c` + `eran_validate_target`)**: Live-only setuid wrapper accepts UID `0` or `1000`, resets environment variables, and is automatically removed from installed disks; `eran_validate_target` rejects active mounts, swap partitions, block holders, read-only devices, and undersized/non-whole disks.
+- **Debian Privilege Boundary (`eran_apt_refresh.c`)**: Non-setuid helper invoked via `pkexec`; rejects live media, verifies root credentials, clears environment/cwd, rejects extra arguments, and executes only the absolute APT index refresh.
+- **TLS / HTTPS**: Bundles `/etc/ssl/certs/ca-certificates.crt` (`SSL_CERT_FILE`) for verified HTTPS package/mirror checks.
 
 ---
 
@@ -179,42 +257,43 @@ For exact test runs, ISO hashes, and caveats, see [TEST_RESULTS.md](TEST_RESULTS
 
 ```text
 .
-├── .github/workflows/    # GitHub Actions workflows (C builds/tests & Debian 13 live-build)
-├── applications/         # .desktop metadata entries & suid/privilege launcher (eran-install-run.c)
-├── boot/                 # GRUB2 configurations for compact ISO and Debian Trixie BIOS/EFI
-├── demo/                 # Asset preview output directory
+├── .github/workflows/    # GitHub Actions CI (C checks/tests & Debian 13 live-build)
+├── applications/         # .desktop launcher metadata & live setuid wrapper (eran-install-run.c)
+├── boot/                 # GRUB2 configs for compact ISO and Debian Trixie BIOS/EFI/Installer
+├── demo/                 # Asset preview templates & HTML gallery
 ├── desktop/              # Street Pop SVG icon library, wallpapers, and theme assets (desktop/assets/)
-├── documentation/        # Architecture specs, CI notes, and historical Milestone 7 logs
-├── initramfs/            # Early-boot live init (init), installed disk finder (init-disk), switch_root init
-├── kernel/               # Configured kernel version, package hash, and module indexing config
-├── native/               # All Eran C11 codebases (-std=c11 -Wall -Wextra -Werror -O2)
+├── documentation/        # Architecture specs, CI notes, Debian/installer screenshots & Milestone 7 logs
+├── initramfs/            # Early-boot live init (init), disk root finder (init-disk), switch_root init
+├── kernel/               # Kernel version, .deb filename, and SHA-256 verification config
+├── native/               # Pure C11 codebase (-std=c11 -Wall -Wextra -Werror -O2)
 │   ├── eran_*.c/.h       # Core engine (liberan_native.so, eran-sys CLI: calc, mem, ps, devices)
 │   ├── ui/               # Street Pop X11/Cairo/Pango/librsvg toolkit & INI config (eran_ui.c, eran_cfg.c)
 │   ├── desktop/          # EDE desktop shell (eran_desktop.c)
 │   ├── apps/             # All 8 C11 GUI apps (files, calc, taskmgr, devmgr, photos, updater, assistant, installer)
-│   ├── tools/            # C11 build/fetch utilities (eran_fetch, eran_manifest, eran_pack_theme, eran_trixie_fetch, eran_gallery)
-│   └── tests/            # Pure-C test harnesses (test_c_apps, eran_vm, verify_vm_c, ui_vm_c)
+│   ├── tools/            # C11 utilities (eran_fetch, eran_manifest, eran_pack_theme, eran_trixie_fetch, eran_apt_refresh, eran_monitor, eran_gallery)
+│   └── tests/            # Pure-C test harnesses (test_c_apps, eran_vm, verify_vm_c, ui_vm_c, trixie_vm, installer_vm)
 ├── scripts/              # POSIX sh wrappers & stagers (fetch, manifest, trixie-*, desktop, efi, stage-full-apps)
-├── system/               # Xorg/JWM configs, X11 session launch scripts, compact/dev/full package lists
-├── tests/                # Standalone QEMU launcher (tests/vm) and Debian staging verifier (tests/full-stage)
-├── build-eran.sh         # Rootless compact hybrid BIOS+UEFI ISO builder (102 MiB output)
+├── system/               # Xorg/JWM configs, X11 session launch scripts, compact/dev/full/developer package lists
+├── tests/                # Standalone QEMU launcher (tests/vm), monitor wrapper, and Debian staging test (tests/full-stage)
+├── build-eran.sh         # Rootless compact hybrid BIOS+UEFI ISO builder
 ├── build.sh              # Privileged Debian 13 live-build orchestrator
-└── Makefile              # Unified build, staging, C test, ISO, and QEMU targets
+└── Makefile              # Unified build, staging, C test, Debian preview, ISO, and QEMU targets
 ```
 
 ---
 
 ## Documentation Index
 
-- [AGENTS.md](AGENTS.md) — C11 engineering standards, environment constraints, and agent workflow
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Deep dive into boot, session, UI toolkit, and system layers
-- [BUILD.md](BUILD.md) — Step-by-step build instructions for compact and Debian 13 editions
+- [AGENTS.md](AGENTS.md) — C11 engineering rules, host constraints, and standard workflow
+- [ARCHITECTURE.md](ARCHITECTURE.md) — System layers and component breakdown
+- [BUILD.md](BUILD.md) — Detailed build instructions for compact, Debian live, and combined installer editions
 - [INSTALL.md](INSTALL.md) — Live boot and dual-firmware GPT installation guide
-- [DECISIONS.md](DECISIONS.md) — Technical trade-offs and architecture decision log
-- [PROGRESS.md](PROGRESS.md) — Component-by-component evidence-based status table
-- [TEST_RESULTS.md](TEST_RESULTS.md) — C11 offscreen, staging, and QEMU BIOS/UEFI test logs
-- [HARDWARE.md](HARDWARE.md) — Driver bundle and virtual/physical hardware support matrix
-- [ROADMAP.md](ROADMAP.md) — Phased development milestones
-- [KNOWN_ISSUES.md](KNOWN_ISSUES.md) — Current limitations and host constraints
+- [DECISIONS.md](DECISIONS.md) — Technical trade-offs and engineering decision log
+- [PROGRESS.md](PROGRESS.md) — Component-by-component evidence-based status tracker
+- [TEST_RESULTS.md](TEST_RESULTS.md) — Offscreen C11, staging, Debian preview, and QEMU BIOS/UEFI test logs
+- [HARDWARE.md](HARDWARE.md) — Bundled kernel modules and VM/hardware compatibility matrix
+- [ROADMAP.md](ROADMAP.md) — Phased development roadmap
+- [KNOWN_ISSUES.md](KNOWN_ISSUES.md) — Current limitations and workspace storage constraints
 - [CURRENT_TASK.md](CURRENT_TASK.md) & [NEXT_STEPS.md](NEXT_STEPS.md) — Active checkpoint summary and upcoming tasks
-- [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), & [SECURITY.md](SECURITY.md) — Release history, contribution rules, and security notice
+- [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), & [SECURITY.md](SECURITY.md) — Release history, contribution rules, and security model
+- [documentation/UPSTREAM.md](documentation/UPSTREAM.md) & [documentation/installer/README.md](documentation/installer/README.md) — Upstream CI instructions and installer evidence index

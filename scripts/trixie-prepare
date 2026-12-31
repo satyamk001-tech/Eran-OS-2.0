@@ -15,6 +15,9 @@ chroot "$root" /bin/sh -ec '
     dpkg --configure -a
     apt-get check
     test -x /usr/bin/eran-files
+    for bin in /usr/bin/eran-*; do
+        if ldd "$bin" 2>/dev/null | grep "not found"; then echo "Missing dependency in $bin"; exit 1; fi
+    done
     test -x /usr/lib/live/config/0029-eran-user
     test -x /usr/bin/live-config
     test -x /usr/sbin/lightdm

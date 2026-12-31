@@ -15,8 +15,13 @@ if [[ ${1:-} == bootstrap ]]; then
     ln -sf "$base/InRelease" "$mirror/dists/trixie/"
     ln -sf "$base/Packages.xz" "$mirror/dists/trixie/main/binary-amd64/"
     (cd "$base/archives" && sha256sum --quiet -c ../packages.sha256)
+    verified="$base/verified-${stage##*.}"
+    mkdir "$verified"
+    while read -r digest name; do
+        ln "$base/archives/$name" "$verified/$name"
+    done < "$base/packages.sha256"
     while IFS= read -r rel; do
-        source="$base/archives/${rel##*/}"
+        source="$verified/${rel##*/}"
         target="$mirror/$rel"
         if [[ -f $source && ! -e $target ]]; then
             mkdir -p "${target%/*}"
@@ -41,7 +46,7 @@ ln -s /proc/self/fd/1 "$root/dev/stdout"
 ln -s /proc/self/fd/2 "$root/dev/stderr"
 mount -t proc proc "$root/proc"
 mkdir -p "$root/packages" "$root/usr/lib/x86_64-linux-gnu/libfakeroot"
-mount --bind "$base/archives" "$root/packages"
+mount --bind "$base/verified-${stage##*.}" "$root/packages"
 mount -o remount,ro,bind "$root/packages"
 mount --bind /usr/lib/x86_64-linux-gnu/libfakeroot "$root/usr/lib/x86_64-linux-gnu/libfakeroot"
 mount -o remount,ro,bind "$root/usr/lib/x86_64-linux-gnu/libfakeroot"

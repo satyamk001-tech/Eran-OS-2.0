@@ -60,6 +60,7 @@ static void url_decode(const char *src, char *dst, size_t cap) {
 
 typedef struct {
     deb_record_t *recs;
+    const char *cache;
     size_t count;
     size_t next;
     int done;
@@ -82,7 +83,7 @@ static void *dl_worker(void *arg) {
         name = name ? name + 1 : rec->path;
 
         char dest[PATH_MAX], part[PATH_MAX + 16], url[1200], sha[65];
-        snprintf(dest, sizeof(dest), "build/trixie/archives/%s", name);
+        snprintf(dest, sizeof(dest), "%s/%s", p->cache, name);
         snprintf(part, sizeof(part), "%s.part", dest);
         snprintf(url, sizeof(url), "https://deb.debian.org/debian/%s", rec->path);
 
@@ -121,10 +122,15 @@ static void maybe_add_rec(const char *cur_fn, const char *cur_sha,
     }
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    int udeb = argc == 2 && !strcmp(argv[1], "--udeb");
+    int boot = argc == 2 && !strcmp(argv[1], "--boot");
+    if (argc != 1 && !udeb && !boot) return 2;
+    const char *kind = udeb ? "di/udeb" : boot ? "di/boot" : "";
     const char *base = "build/trixie";
     char meta[PATH_MAX], release[PATH_MAX], keyring[PATH_MAX], keyring_rel[PATH_MAX], plan[PATH_MAX];
     snprintf(meta, sizeof(meta), "%s/lists/deb.debian.org_debian_dists_trixie_main_binary-amd64_Packages", base);
+    if (udeb) snprintf(meta, sizeof(meta), "%s/di/Packages", base);
     snprintf(release, sizeof(release), "%s/InRelease", base);
     snprintf(keyring_rel, sizeof(keyring_rel), "%s/keys/usr/share/keyrings/debian-archive-keyring.gpg", base);
     if (!realpath(keyring_rel, keyring)) {
@@ -152,7 +158,7 @@ int main(void) {
         char h[128], sz[64], p[256];
         if (sscanf(line, " %127s %63s %255s", h, sz, p) == 3 &&
             strcmp(h, meta_sha) == 0 && strcmp(sz, size_str) == 0 &&
-            strcmp(p, "main/binary-amd64/Packages") == 0) {
+            strcmp(p, udeb ? "main/debian-installer/binary-amd64/Packages" : "main/binary-amd64/Packages") == 0) {
             index_ok = 1;
             break;
         }
@@ -163,7 +169,7 @@ int main(void) {
         return 1;
     }
 
-    snprintf(plan, sizeof(plan), "%s/plan.txt", base);
+    snprintf(plan, sizeof(plan), "%s/%s/plan.txt", base, kind);
     FILE *pfp = fopen(plan, "r");
     if (!pfp) return 1;
     strset_t wanted = {0};
@@ -214,13 +220,13 @@ int main(void) {
     }
     maybe_add_rec(cur_fn, cur_sha, &wanted, recs, &nrecs);
     fclose(mfp);
-    if (nrecs != wanted.len || nrecs < 500) {
+    if (nrecs != wanted.len || nrecs < (udeb ? 100u : boot ? 2u : 500u)) {
         fprintf(stderr, "Incomplete package plan (%zu vs %zu)\n", nrecs, wanted.len);
         return 1;
     }
     qsort(recs, nrecs, sizeof(*recs), cmp_rec);
 
-    dl_pool_t pool = {.recs = recs, .count = nrecs, .next = 0, .done = 0};
+    dl_pool_t pool = {.cache = (boot || udeb) ? "build/trixie/di/archives" : "build/trixie/archives", .recs = recs, .count = nrecs, .next = 0, .done = 0};
     pthread_mutex_init(&pool.lock, NULL);
     pthread_t th[6];
     for (int i = 0; i < 6; i++) pthread_create(&th[i], NULL, dl_worker, &pool);
@@ -231,7 +237,7 @@ int main(void) {
     if ((size_t)pool.done != nrecs) return 1;
 
     char out_sums[PATH_MAX];
-    snprintf(out_sums, sizeof(out_sums), "%s/packages.sha256", base);
+    snprintf(out_sums, sizeof(out_sums), "%s/%s/packages.sha256", base, kind);
     FILE *sfp = fopen(out_sums, "w");
     if (!sfp) return 1;
     for (size_t i = 0; i < nrecs; i++) {

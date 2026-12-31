@@ -1,0 +1,12 @@
+#!/bin/bash
+# Private installer input for the C test harness only. Never added to an ISO.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+mkdir -p build/di-test
+(cd dist && sha256sum -c Eran-OS-2.0-Afterglow-trixie-installer-amd64.iso.sha256)
+(cd build/trixie/di && awk '$2=="./cdrom/gtk/initrd.gz"{print $1," initrd.gz"} $2=="./cdrom/gtk/vmlinuz"{print $1," vmlinuz"}' SHA256SUMS | sha256sum -c)
+t=$(mktemp -d /tmp/eran-boot.XXXXXXXX)
+trap 'unlink "$t/append.cpio" 2>/dev/null || true; rmdir "$t"' EXIT
+(cd tests/debian-vm && printf '%s\n' preseed.cfg eran-verify.service | cpio -o -H newc --owner=0:0 > "$t/append.cpio")
+cat build/trixie/di/initrd.gz "$t/append.cpio" >build/di-test/private-initrd

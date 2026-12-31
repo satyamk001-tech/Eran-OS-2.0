@@ -1,5 +1,7 @@
 #ifndef ERAN_UI_H
 #define ERAN_UI_H
+void eran_text_contrast_set(int enabled);
+int eran_text_contrast_get(void);
 
 #include <cairo/cairo.h>
 #include <signal.h>

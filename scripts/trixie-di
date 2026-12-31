@@ -1,0 +1,63 @@
+#!/bin/bash
+# Assemble a Debian live-installer disc without host mounts or raw devices.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+src=$PWD
+di=$src/build/trixie/di
+stage=$(cat build/trixie/tmpdir)
+[[ $stage == /tmp/eran-trixie.???????? && -O $stage ]]
+source scripts/trixie-capability
+check_ptp "$stage/media/live/filesystem.squashfs"
+unsquashfs -ls "$stage/media/live/filesystem.squashfs" boot >"$di/boot.list"
+grep -q '/boot/vmlinuz-' "$di/boot.list"
+grep -q '/boot/initrd.img-' "$di/boot.list"
+# Use a fresh tree. Link the large, immutable live files on the same filesystem.
+tree=$(mktemp -d "$stage/installer.XXXXXXXX")
+echo "$tree" >"$di/tree"
+mkdir -p "$tree"/{.disk,install.amd/gtk,live,pool/main,pool-udeb/main}
+ln "$stage/media/live/"{vmlinuz,initrd.img,filesystem.squashfs} "$tree/live/"
+cp "$di/vmlinuz" "$tree/install.amd/"
+cp "$di/initrd.gz" "$tree/install.amd/gtk/"
+(cd "$tree/install.amd" && awk '$2=="./cdrom/gtk/vmlinuz" {print $1," vmlinuz"} $2=="./cdrom/gtk/initrd.gz" {print $1," gtk/initrd.gz"}' "$di/SHA256SUMS" | sha256sum -c)
+abi=$(basename "$stage"/root/boot/vmlinuz-*)
+abi=${abi#vmlinuz-}
+for group in boot udeb; do
+    dest=pool/main
+    if [[ $group == udeb ]]; then dest=pool-udeb/main; fi
+    (cd "$di/archives" && sha256sum -c --quiet "$di/$group/packages.sha256")
+    while read -r digest file; do
+        [[ $file != */* && $file == *deb ]]
+        if [[ $group == udeb && $file == *-di_* && $file == *-modules-* && $file != *"$abi"* ]]; then continue; fi
+        if [[ $file == kernel-image-* && $file != *"$abi"* ]]; then continue; fi
+        cp "$di/archives/$file" "$tree/$dest/"
+    done <"$di/$group/packages.sha256"
+done
+(
+    cd "$tree"
+    test -s pool-udeb/main/live-installer_*amd64.udeb
+    test -s pool-udeb/main/squashfs-modules-"$abi"-di_*amd64.udeb
+    test -s pool/main/grub-pc_*amd64.deb
+    test -s pool/main/grub-efi-amd64_*amd64.deb
+    echo 'Eran OS 2.0 Afterglow Debian GNU/Linux 13 trixie amd64 LIVE/INSTALL' >.disk/info
+    echo live >.disk/cd_type
+    echo live-installer >.disk/udeb_include
+    echo main >.disk/base_components
+    touch .disk/base_installable
+    for pool in pool pool-udeb; do
+        index=dists/trixie/main/binary-amd64
+        [[ $pool == pool ]] || index=dists/trixie/main/debian-installer/binary-amd64
+        mkdir -p "$index"
+        apt-ftparchive packages "$pool/main" >"$index/Packages"
+        grep -q '^Package:' "$index/Packages"
+        gzip -n -9c "$index/Packages" >"$index/Packages.gz"
+        printf 'Archive: trixie\nComponent: main\nOrigin: Debian\nArchitecture: amd64\n' >"$index/Release"
+    done
+    apt-ftparchive -o APT::FTPArchive::Release::Origin=Debian -o APT::FTPArchive::Release::Label=Debian \
+        -o APT::FTPArchive::Release::Suite=trixie -o APT::FTPArchive::Release::Codename=trixie \
+        -o APT::FTPArchive::Release::Architectures=amd64 -o APT::FTPArchive::Release::Components=main \
+        -o APT::FTPArchive::Release::Version=13 release dists/trixie >Release
+    mv Release dists/trixie/
+    ln -s trixie dists/stable
+    ln -s . debian
+)
+bash scripts/trixie-iso installer

@@ -36,6 +36,8 @@ typedef struct {
 
     pthread_mutex_t lock;
     int checking;
+    int debian, installed, refresh, joinable;
+    pthread_t worker;
     int needs_redraw;
     char mirror_msg[256];
     char rec_log[8192];
@@ -48,7 +50,7 @@ enum {
     ID_REPAIR = 4,
     ID_RESET_CFG = 5,
     ID_BUNDLE = 6,
-    ID_FILTER = 7
+    ID_FILTER = 7, ID_APT_REFRESH = 8
 };
 
 static void updater_filter(updater_state_t *st) {
@@ -71,7 +73,16 @@ static void updater_load_packages(updater_state_t *st) {
         "../dist/Eran-OS-2.0-packages.txt"
     };
     char *raw = NULL;
-    for (size_t i = 0; i < 3; i++) {
+    if (st->debian) {
+        const size_t limit = 4 * 1024 * 1024;
+        char *argv[] = {"/usr/bin/dpkg-query", "-W", "-f=${db:Status-Abbrev} ${binary:Package} ${Version}\\n", NULL};
+        raw = malloc(limit);
+        if (!raw || eran_capture_cmd(argv, raw, limit) || strlen(raw) >= limit - 1) {
+            free(raw);
+            return;
+        }
+    }
+    for (size_t i = 0; !raw && i < 3; i++) {
         if (eran_read_file_alloc(CANDIDATES[i], &raw, NULL) == 0 && raw && raw[0]) break;
         free(raw);
         raw = NULL;
@@ -96,11 +107,13 @@ static void updater_load_packages(updater_state_t *st) {
         char *nl = strchr(p, '\n');
         if (nl) *nl = '\0';
         char pkg[96], ver[96];
-        if (sscanf(p, "%95s %95s", pkg, ver) == 2) {
+        if ((!st->debian || (strlen(p) > 3 && p[1] == 'i')) &&
+            sscanf(st->debian ? p + 3 : p, "%95s %95s", pkg, ver) == 2) {
             if (n == cap) {
                 cap *= 2;
-                arr = realloc(arr, cap * sizeof(*arr));
-                if (!arr) break;
+                pkg_row_t *next = realloc(arr, cap * sizeof(*arr));
+                if (!next) { free(arr); free(raw); return; }
+                arr = next;
             }
             snprintf(arr[n].name, 96, "%s", pkg);
             snprintf(arr[n].ver, 96, "%s", ver);
@@ -114,18 +127,42 @@ static void updater_load_packages(updater_state_t *st) {
     updater_filter(st);
 }
 
-static void *mirror_worker(void *arg) {
-    updater_state_t *st = (updater_state_t *)arg;
-    char out[4096];
-    char *argv[] = {"curl", "-fsSI", "--max-time", "6", "-A", "Eran-Updater/2.0",
-                    "https://archive.ubuntu.com/ubuntu/", NULL};
-    int rc = eran_capture_cmd(argv, out, sizeof(out));
-    pthread_mutex_lock(&st->lock);
-    if (rc == 0) {
-        snprintf(st->mirror_msg, sizeof(st->mirror_msg), "Upstream Ubuntu mirror reachable (HTTPS OK).");
-    } else {
-        snprintf(st->mirror_msg, sizeof(st->mirror_msg), "Repository check unavailable offline or mirror unreachable.");
+
+static int apt_plan_count(const char *plan) {
+    int count = 0;
+    for (const char *line = plan; line && *line;) {
+        if (!strncmp(line, "Inst ", 5)) count++;
+        const char *end = strchr(line, '\n');
+        line = end ? end + 1 : NULL;
     }
+    return count;
+}
+
+static void *mirror_worker(void *arg) {
+    updater_state_t *st = arg;
+    char msg[256];
+    if (st->debian) {
+        char *auth[] = {"/usr/bin/pkexec", "/usr/lib/eran/apt-refresh", NULL};
+        char *simulate[] = {"/usr/bin/apt-get", "-s", "upgrade", NULL};
+        size_t cap = 4 * 1024 * 1024;
+        char *plan = malloc(cap);
+        if (!plan) snprintf(msg, sizeof(msg), "Not enough memory to preview updates.");
+        else if (st->refresh && (!st->installed || eran_capture_cmd(auth, plan, cap)))
+            snprintf(msg, sizeof(msg), "Refresh cancelled or failed. Check authorization and network.");
+        else if (eran_capture_cmd(simulate, plan, cap) || strlen(plan) >= cap - 1)
+            snprintf(msg, sizeof(msg), "Could not read a complete APT upgrade plan.");
+        else snprintf(msg, sizeof(msg), "%s • %d packages in upgrade plan",
+                      st->refresh ? "Refreshed" : "Cached indexes", apt_plan_count(plan));
+        free(plan);
+    } else {
+        char out[4096];
+        char *argv[] = {"curl", "-fsSI", "--max-time", "6", "-A", "Eran-Updater/2.0",
+                        "https://archive.ubuntu.com/ubuntu/", NULL};
+        snprintf(msg, sizeof(msg), "%s", eran_capture_cmd(argv, out, sizeof(out)) ?
+                 "Mirror unavailable. Check network access." : "Ubuntu mirror reachable over HTTPS.");
+    }
+    pthread_mutex_lock(&st->lock);
+    snprintf(st->mirror_msg, sizeof(st->mirror_msg), "%s", msg);
     st->checking = 0;
     st->needs_redraw = 1;
     pthread_mutex_unlock(&st->lock);
@@ -232,6 +269,8 @@ static void updater_draw(eran_win_t *win, cairo_t *cr, int w, int h, void *user)
     eran_draw_button(win, cr, (eran_rect_t){pad + 158, ty, 150, 34},
                      "Recovery", ERAN_BTN_TAB, ID_TAB_REC, st->tab == 1, 13.0);
 
+    if (st->installed) eran_draw_button(win, cr, (eran_rect_t){w - pad - 180, ty, 180, 34},
+        "Refresh APT Indexes", ERAN_BTN_DEFAULT, ID_APT_REFRESH, 0, 12.5);
     if (st->tab == 0) {
         int ry = ty + 46;
         pthread_mutex_lock(&st->lock);
@@ -243,7 +282,7 @@ static void updater_draw(eran_win_t *win, cairo_t *cr, int w, int h, void *user)
         eran_draw_text(cr, (eran_rect_t){pad, ry, w - pad * 2 - 200, 34},
                        msg, 12.5, 0, ERAN_ALIGN_LEFT, ERAN_COL_MUTED, 0);
         eran_draw_button(win, cr, (eran_rect_t){w - pad - 190, ry, 190, 34},
-                         checking ? "Checking…" : "Check Upstream Mirror",
+                         checking ? "Checking…" : st->debian ? "Preview Upgrades" : "Check Upstream Mirror",
                          ERAN_BTN_PRIMARY, ID_CHECK, 0, 12.5);
 
         eran_input_draw(win, cr, (eran_rect_t){pad, ry + 44, w - pad * 2, 34},
@@ -279,17 +318,19 @@ static void updater_click(eran_win_t *win, int id, int x, int y, int button, voi
     } else if (id == ID_TAB_REC) {
         st->tab = 1;
         st->scroll_y = 0;
-    } else if (id == ID_CHECK) {
+    } else if (id == ID_CHECK || (id == ID_APT_REFRESH && st->installed)) {
         pthread_mutex_lock(&st->lock);
         if (!st->checking) {
+            if (st->joinable) pthread_join(st->worker, NULL);
             st->checking = 1;
-            snprintf(st->mirror_msg, sizeof(st->mirror_msg), "Checking HTTPS connectivity to archive.ubuntu.com…");
-            pthread_t th;
-            pthread_attr_t attr;
-            pthread_attr_init(&attr);
-            pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
-            pthread_create(&th, &attr, mirror_worker, st);
-            pthread_attr_destroy(&attr);
+            st->refresh = id == ID_APT_REFRESH;
+            snprintf(st->mirror_msg, sizeof(st->mirror_msg), "%s",
+                     st->refresh ? "Waiting for authorization and APT…" : "Checking…");
+            st->joinable = pthread_create(&st->worker, NULL, mirror_worker, st) == 0;
+            if (!st->joinable) {
+                st->checking = 0;
+                snprintf(st->mirror_msg, sizeof(st->mirror_msg), "Could not start the check.");
+            }
         }
         pthread_mutex_unlock(&st->lock);
     } else if (id == ID_REPAIR) {
@@ -347,6 +388,9 @@ static eran_win_t *updater_create_window(updater_state_t *st, unsigned flags) {
     snprintf(st->subtitle, sizeof(st->subtitle), "%s  ·  Kernel %.48s  ·  Root free: %llu MiB",
              mode, uts.release, free_mib);
 
+    st->debian = access("/usr/lib/eran/apt-refresh", X_OK) == 0;
+    st->installed = st->debian && access("/run/live/medium", F_OK) != 0;
+    if (st->debian) snprintf(st->mirror_msg, sizeof(st->mirror_msg), "Preview uses local APT indexes. No changes are applied.");
     updater_load_packages(st);
 
     eran_callbacks_t cbs = {
@@ -372,6 +416,7 @@ int main(void) {
     eran_win_t *win = updater_create_window(&st, ERAN_WIN_NORMAL);
     if (!win) return 1;
     eran_win_run(win);
+    if (st.joinable) pthread_join(st.worker, NULL);
     free(st.pkgs);
     free(st.filtered);
     pthread_mutex_destroy(&st.lock);

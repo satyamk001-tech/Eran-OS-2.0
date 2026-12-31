@@ -1,0 +1,11 @@
+ERAN_INIT 7.0.0-56-generic
+2: eth0    inet 10.0.2.15/24 scope global eth0\       valid_lft forever preferred_lft forever
+nameserver 10.0.2.3
+NET_RESOLVED
+ERAN_INSTALL_COMPLETE
+
+PASS: Task Manager metrics and process grid rendered
+PASS: Installed virtual disk UEFI boot reached ERAN_INSTALLED & ERAN_EDE
+PASS: Installed virtual disk Legacy BIOS boot + ext4 cross-reboot persistence verified
+ERAN_HOME_FILES persist.txt,
+PASS: Live ISO BIOS boot reached ERAN_INIT & ERAN_EDE

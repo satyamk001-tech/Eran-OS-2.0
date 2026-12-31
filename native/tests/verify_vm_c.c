@@ -67,9 +67,14 @@ static int run_install_test(const char *tmp_dir, const char *disk, const char *v
         if (eran_vm_read_serial_until(&vm, log, "Eran recovery console", 60) == 0) {
             eran_sleep_ms(2500);
             if (!offline) {
-                eran_vm_send_serial(&vm, "ip -o -4 addr show\ncat /etc/resolv.conf\n"
-                                         "nslookup archive.ubuntu.com\necho NET_DONE\n");
-                if (eran_vm_read_serial_until(&vm, log, "NET_DONE", 25) != 0) goto out;
+                /* Split the marker so terminal echo cannot satisfy the check. */
+                const char *probe =
+                    "ip -o -4 addr show dev eth0 | grep 'inet ' && "
+                    "grep '^nameserver ' /etc/resolv.conf && "
+                    "nslookup archive.ubuntu.com && echo NET_''RESOLVED\n";
+                if (eran_vm_send_serial(&vm, probe) != 0 ||
+                    eran_vm_read_serial_until(&vm, log, "NET_RESOLVED", 30) != 0) goto out;
+                puts("PASS: guest IPv4, resolver configuration and DNS lookup");
             } else {
                 printf("SKIP: networking (--offline)\n");
                 fflush(stdout);
@@ -197,7 +202,10 @@ int main(int argc, char **argv) {
     const char *nic = offline ? "none" : "user,model=virtio-net-pci";
     eran_mkdir_p("build", 0755);
 
-    char tmp_tmpl[] = "build/vm_XXXXXX";
+    char tmp_tmpl[256];
+    const char *workspace = getenv("ERAN_VM_TMPDIR");
+    if (!workspace || !*workspace) workspace = "build";
+    if (strchr(workspace, ',') || snprintf(tmp_tmpl, sizeof(tmp_tmpl), "%s/vm_XXXXXX", workspace) >= (int)sizeof(tmp_tmpl)) return 1;
     char *tmp_dir = mkdtemp(tmp_tmpl);
     if (!tmp_dir) return 1;
 

@@ -21,3 +21,7 @@ The automated path requires an unpartitioned virtio `/dev/vda` with no recognize
 ```sh
 eran-installer --auto --disk /dev/vda --user eran --hostname eran
 ```
+
+## Debian installer preview
+
+Use the combined `trixie-installer-amd64.iso` only in a disposable VM. Booting normally opens the live session. Press **I** in the GRUB menu for the graphical installer. Attach only a newly created virtual disk for an install test. The live-only ISO has no installer. No physical installation is verified.

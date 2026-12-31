@@ -1,0 +1,8 @@
+build-essential
+pkg-config
+libx11-dev
+libcairo2-dev
+libpango1.0-dev
+librsvg2-dev
+libpng-dev
+libjpeg-dev

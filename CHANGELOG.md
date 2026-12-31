@@ -20,3 +20,16 @@
 - Added Text Editor launch from Applications, XKB keyboard preferences and Devanagari fonts to the compact desktop.
 - Hardened installer startup and target checks. Removed automatic unmounting of active target volumes.
 - Added offline disposable-disk tests and diskless visual interaction tests. Added source validation workflow.
+
+## Debian 13.8 live development image
+
+- Isolated the active Debian package plan from old downloads and reused verified archives.
+- Included native Assistant and Updater launchers, connected the terminal shortcut to XFCE Terminal and corrected JPEG linkage.
+- Added diskless C11 BIOS and OVMF checks for the desktop and Calculator. The privileged installer remains a separate build.
+
+## Debian installer and packaging
+
+- Preserved Debian's GStreamer PTP capabilities and added a regression check against the SquashFS inside both ISOs.
+- Built an offline installer package pool and added the graphical Debian Installer to a separate combined image.
+- Added local APT upgrade previews, a restricted index refresh helper and an installed Debian lock-screen command.
+- Added persistent high contrast text and expanded the desktop application list. The compact test now requires a successful guest IP and DNS check when networking is enabled.

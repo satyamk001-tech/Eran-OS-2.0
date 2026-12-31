@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "eran_ui.h"
+#include "eran_cfg.h"
 
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
@@ -563,9 +564,28 @@ void eran_stroke_round(cairo_t *cr, eran_rect_t r, double radius, uint32_t rgb, 
     cairo_stroke(cr);
 }
 
+static int extra_contrast = -1;
+int eran_text_contrast_get(void) {
+    if (extra_contrast < 0) {
+        char val[8];
+        eran_cfg_get("contrast", val, sizeof(val), "0");
+        extra_contrast = !strcmp(val, "1");
+    }
+    return extra_contrast;
+}
+
+void eran_text_contrast_set(int enabled) {
+    extra_contrast = !!enabled;
+    eran_cfg_set("contrast", enabled ? "1" : "0");
+}
+
 int eran_draw_text_ex(cairo_t *cr, eran_rect_t r, const char *text, double px_size,
                       int bold, int mono, int align, uint32_t rgb, int wrap) {
     if (!text || !text[0] || r.w <= 0) return 0;
+    if (eran_text_contrast_get() && (rgb == ERAN_COL_MUTED || rgb == ERAN_COL_FG)) {
+        rgb = 0xffffffU;
+        bold = 1;
+    }
     PangoLayout *layout = pango_cairo_create_layout(cr);
     PangoFontDescription *desc = pango_font_description_new();
     pango_font_description_set_family(desc, mono ? "DejaVu Sans Mono, monospace"

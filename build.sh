@@ -24,6 +24,7 @@ if [[ "$mode" == build ]]; then
 fi
 root=config/includes.chroot
 install -Dm644 "$src/system/packages" config/package-lists/eran.list.chroot
+install -Dm644 "$src/system/developer.packages" config/package-lists/eran-development.list.chroot
 install -Dm755 "$src/system/branding.hook.chroot" config/hooks/live/0900-eran.hook.chroot
 install -Dm755 "$src/system/eran-session" "$root/usr/bin/eran-session"
 install -Dm755 "$src/system/0029-eran-user" "$root/usr/lib/live/config/0029-eran-user"

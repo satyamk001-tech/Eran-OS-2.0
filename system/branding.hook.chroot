@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
-for program in xfwm4 xfsettingsd wmctrl xprop lxpolkit firefox-esr thunar mousepad vlc wpctl nmtui i3lock; do
+for program in xfwm4 xfce4-terminal xfsettingsd wmctrl xprop lxpolkit firefox-esr thunar mousepad vlc wpctl nmtui i3lock; do
     command -v "$program" >/dev/null
 done
-for bin in eran-desktop eran-files eran-calculator eran-task-manager eran-device-manager eran-photos eran-updater eran-ai eran-installer eran-sys eran-install-run; do
+for bin in eran-desktop eran-files eran-calculator eran-task-manager eran-device-manager eran-photos eran-updater eran-ai eran-sys; do
     test -x "/usr/bin/$bin"
 done
 test -x /usr/bin/eran-session

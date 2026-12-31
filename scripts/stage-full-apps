@@ -5,11 +5,19 @@ src=$(cd "$(dirname "$0")/.." && pwd)
 root=${1:?staging root}
 [[ $root == config/includes.chroot && -d $root/usr/share/eran ]]
 install -d "$root/usr/share/applications" "$root/usr/bin" "$root/usr/share/eran/native"
-make -s -C "$src" native desktop applications
+install -d "$root/usr/lib/eran"
+cc -std=c11 -Wall -Wextra -Werror -O2 "$src/native/tools/eran_apt_refresh.c" -o "$root/usr/lib/eran/apt-refresh"
+jpeg=(SYSTEM_JPEG=-l:libjpeg.a)
+if [[ -f $src/build/dev/usr/lib/x86_64-linux-gnu/libjpeg.a ]]; then
+    # Staged Ubuntu headers target libjpeg.so.8, absent in Debian 13.
+    jpeg=(JPEG_LIB=build/dev/usr/lib/x86_64-linux-gnu/libjpeg.a)
+fi
+make -s -C "$src" "${jpeg[@]}" native desktop applications
 install -m755 "$src/native/liberan_native.so" "$root/usr/share/eran/native/liberan_native.so"
 install -m755 "$src/native/eran-sys" "$root/usr/bin/eran-sys"
 install -m755 "$src/build/bin/eran-desktop" "$root/usr/bin/eran-desktop"
-for app in files task-manager device-manager calculator photos; do
+ln -s xfce4-terminal "$root/usr/bin/eran-terminal"
+for app in files task-manager device-manager calculator photos ai updater; do
     install -m755 "$src/build/bin/eran-$app" "$root/usr/bin/eran-$app"
 done
 while IFS='|' read -r id title exec art category; do
@@ -29,4 +37,6 @@ photos|Eran Photos|eran-photos|photos|Graphics
 calculator|Eran Calculator|eran-calculator|calc|Utility
 device-manager|Eran Device Manager|eran-device-manager|radio|System
 task-manager|Eran Task Manager|eran-task-manager|monitor|System
+ai|Eran Assistant|eran-ai|radio|Utility
+updater|Eran Updater|eran-updater|monitor|System
 APPS

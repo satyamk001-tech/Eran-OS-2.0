@@ -1,0 +1,19 @@
+[Unit]
+Description=Verify disposable Eran installation
+After=local-fs.target systemd-user-sessions.service
+ConditionPathExists=!/run/live/medium
+[Service]
+Type=oneshot
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS0
+ExecStart=/usr/bin/echo ERAN_DISK_STARTED
+ExecStart=/usr/bin/findmnt -no SOURCE,FSTYPE /
+ExecStart=/usr/bin/id testuser
+ExecStart=/usr/bin/grep ^ID=eran /etc/os-release
+ExecStart=/usr/bin/test -x /usr/bin/eran-desktop
+ExecStart=/usr/bin/test -x /usr/lib/eran/apt-refresh
+ExecStart=/usr/bin/test -s /boot/grub/grub.cfg
+ExecStart=/usr/sbin/getcap /usr/lib/x86_64-linux-gnu/gstreamer1.0/gstreamer-1.0/gst-ptp-helper
+ExecStart=/usr/bin/dpkg --audit
+ExecStart=/usr/bin/echo ERAN_DISK_VERIFIED

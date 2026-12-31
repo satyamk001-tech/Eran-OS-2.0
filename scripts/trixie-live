@@ -19,7 +19,10 @@ if [[ -f $base/tmpdir && -d $(cat "$base/tmpdir") ]]; then
     stage=$(cat "$base/tmpdir")
     [[ $stage == /tmp/eran-trixie.???????? && -O $stage ]]
 else
-    test "$(df -Pm /tmp | tail -1|awk '{print $4}')" -gt 3300
+    if (( $(df -Pm /tmp | awk 'END {print $4}') < 4096 )); then
+        echo "Debian staging and SquashFS need at least 4 GiB free in /tmp" >&2
+        exit 1
+    fi
     test "$(df -Pm . | tail -1|awk '{print $4}')" -gt 1800
     stage=$(mktemp -d /tmp/eran-trixie.XXXXXXXX)
     echo "$stage" >"$base/tmpdir"

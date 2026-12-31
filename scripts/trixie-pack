@@ -4,12 +4,23 @@ stage=$(cat build/trixie/tmpdir)
 [[ $stage == /tmp/eran-trixie.???????? && -d $stage ]]
 test -s "$stage/media/live/initrd.img"
 test -s "$stage/owners.new"
+source scripts/trixie-capability
+# Verify the exact binary and metadata against the authenticated package.
+read -r hash pkg < <(awk '$2 ~ /^libgstreamer1.0-0_.*_amd64.deb$/ {print}' build/trixie/packages.sha256)
+archive="build/trixie/archives/$pkg"
+echo "$hash  $archive" | sha256sum -c
+[[ -f $stage/root/$ptp && ! -L $stage/root/$ptp ]]
+dpkg-deb --fsys-tarfile "$archive" | tar -xOf - "./$ptp" | cmp - "$stage/root/$ptp"
+dpkg-deb --ctrl-tarfile "$archive" | tar -xOf - ./postinst | grep -F "setcap cap_sys_nice,cap_net_bind_service,cap_net_admin+ep /$ptp;"
+img=$stage/filesystem.new
 # No bind mounts are active in this namespace. Restore virtual ownership
 # from the packaging run and exclude package caches and volatile data.
 fakeroot-sysv -i "$stage/owners.new" -- mksquashfs "$stage/root" \
-    "$stage/media/live/filesystem.squashfs" -noappend -no-progress -processors 2 \
+    "$img" -p "$ptp_attr" -noappend -no-progress -processors 2 \
     -p "usr/lib/x86_64-linux-gnu/utempter/utempter m 2755 0 43" \
     -p "etc/shadow m 0640 0 42" -p "etc/gshadow m 0640 0 42" \
     -mem 192M -comp zstd -Xcompression-level 9 -b 256K -wildcards \
-    -e 'dev/*' 'run/*' 'tmp/*' 'var/lib/apt/lists/*' 'var/cache/apt/*' 'var/log/*' 'boot/*' \
+    -e 'dev/*' 'run/*' 'tmp/*' 'var/lib/apt/lists/*' 'var/cache/apt/*' 'var/log/*' \
        'var/tmp/*' 'root/.*history' 'packages' 'usr/lib/x86_64-linux-gnu/libfakeroot'
+check_ptp "$img"
+mv "$img" "$stage/media/live/filesystem.squashfs"

@@ -17,7 +17,7 @@ cp native/liberan_native.so "$r/usr/lib/$a/liberan_native.so"
 cp native/eran-sys "$r/usr/bin/eran-sys"
 install -m 755 build/bin/eran-{desktop,files,calculator,task-manager,device-manager,photos,updater,ai,installer} "$r/usr/bin/"
 if command -v gcc >/dev/null; then
-    gcc -Wall -Wextra -Werror -O2 applications/eran-installer/eran-install-run.c -o "$r/usr/bin/eran-install-run"
+    gcc -std=c11 -Wall -Wextra -Werror -O2 applications/eran-installer/eran-install-run.c -o "$r/usr/bin/eran-install-run"
     chmod 4755 "$r/usr/bin/eran-install-run"
 else
     echo "Installer launcher requires GCC" >&2

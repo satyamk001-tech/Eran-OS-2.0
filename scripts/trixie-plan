@@ -21,7 +21,7 @@ grep -qx 'Codename: trixie' InRelease
 fetch "$base/dists/trixie/main/binary-amd64/Packages.xz" Packages.xz
 hash=$(awk 'length($1)==64 && $3=="main/binary-amd64/Packages.xz"{print $1}' InRelease)
 echo "$hash  Packages.xz"|sha256sum -c
-mkdir -p lists/partial archives/partial
+mkdir -p lists/partial archives/partial plan-cache/partial
 : > status
 echo "deb $base trixie main" >sources.list
 prefix=lists/deb.debian.org_debian_dists_trixie
@@ -29,7 +29,7 @@ cp InRelease "${prefix}_InRelease"
 xz -dc Packages.xz >"${prefix}_main_binary-amd64_Packages"
 apt_opts=(-o "Dir::State::lists=$PWD/lists" -o "Dir::State::status=$PWD/status"
  -o "Dir::Etc::sourcelist=$PWD/sources.list" -o Dir::Etc::sourceparts=-
- -o "Dir::Cache::archives=$PWD/archives" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=
+ -o "Dir::Cache::archives=$PWD/plan-cache" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=
  -o APT::Architecture=amd64 -o Acquire::Languages=none)
 mapfile -t packages < "$profile"
 apt-get "${apt_opts[@]}" --no-install-recommends --print-uris --download-only -y install \

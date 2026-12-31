@@ -93,6 +93,18 @@ static void test_photos(void) {
 }
 
 static void test_updater(void) {
+    assert(apt_plan_count("") == 0);
+    assert(apt_plan_count("Inst alpha (1)\nConf alpha (1)\nInst beta (2)") == 2);
+    if (access("/usr/bin/dpkg-query", X_OK) == 0) {
+        updater_state_t deb = {.debian = 1};
+        updater_load_packages(&deb);
+        assert(deb.pkg_len > 0);
+        int found = 0;
+        for (size_t k = 0; k < deb.pkg_len; k++)
+            if (!strcmp(deb.pkgs[k].name, "dpkg")) found = 1;
+        assert(found);
+        free(deb.pkgs); free(deb.filtered);
+    }
     char tmp[] = "/tmp/eran_upd_XXXXXX";
     make_tmpdir(tmp);
     const char *orig_home = getenv("HOME");
@@ -100,6 +112,10 @@ static void test_updater(void) {
 
     updater_state_t st;
     eran_win_t *w = updater_create_window(&st, ERAN_WIN_OFFSCREEN);
+    st.debian = 1; st.installed = 0;
+    updater_click(w, ID_APT_REFRESH, 0, 0, 1, &st);
+    assert(!st.joinable && !st.checking);
+    st.debian = 0;
     assert(w != NULL);
     eran_win_render_now(w);
     eran_win_dispatch_click(w, 200, 88, 1); /* Recovery tab */
@@ -244,6 +260,17 @@ static void test_desktop_and_cli(void) {
     eran_callbacks_t cb = {.on_draw = draw_wall_canvas, .on_click = desktop_click, .on_key = desktop_key, .on_timer = desktop_timer, .user = &st};
     st.wall_win = eran_win_create("Preview", 1024, 768, 760, 540, ERAN_WIN_OFFSCREEN, &cb);
     assert(st.wall_win != NULL);
+    int toggle = -1;
+    for (int i = 0; i < st.app_count; i++) if (!strcmp(st.apps[i].exec_cmd, "@contrast")) toggle = i;
+    assert(toggle >= 0);
+    st.filtered_apps[0] = toggle; st.filtered_count = 1;
+    eran_text_contrast_set(0);
+    handle_action(&st, DID_CMD_BASE);
+    assert(eran_text_contrast_get() == 1);
+    char contrast[8];
+    eran_cfg_get("contrast", contrast, sizeof(contrast), "0");
+    assert(!strcmp(contrast, "1"));
+    eran_text_contrast_set(0);
     on_posix_sig(SIGUSR1);
     desktop_sig(g_pending_sig, &st);
     assert(st.popup_kind == POPUP_COMMANDS);

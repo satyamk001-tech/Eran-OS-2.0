@@ -1,0 +1,25 @@
+# Source only from Debian packaging and validation wrappers.
+ptp=usr/lib/x86_64-linux-gnu/gstreamer1.0/gstreamer-1.0/gst-ptp-helper
+# Linux VFS_CAP_REVISION_2 | EFFECTIVE. Permitted bits 10, 12 and 23
+# match Debian's cap_net_bind_service,cap_net_admin,cap_sys_nice+ep.
+ptp_attr="$ptp x security.capability=0x0100000200148000000000000000000000000000"
+check_ptp() (
+    set -eu
+    local img=$1 meta offset=${2:-0}
+    meta=$(mktemp)
+    trap 'unlink "$meta"' EXIT
+    unsquashfs -offset "$offset" -no-progress -pf "$meta" "$img" "$ptp"
+    grep -aFqx "$ptp x security.capability=0t"'\001\000\000\002\000\024\200\000\000\000\000\000\000\000\000\000\000\000\000\000' "$meta" || exit 1
+    grep -aFq "$ptp R " "$meta" || exit 1
+    unsquashfs -offset "$offset" -lln "$img" "$ptp" | awk -v file="squashfs-root/$ptp" '$NF==file && $1=="-rwxr-xr-x" && $2=="0/0"{ok=1} END{exit !ok}' || exit 1
+    echo "PASS gst-ptp-helper mode, owner and exact capability set"
+)
+
+check_iso_ptp() (
+    set -euo pipefail
+    local iso=$1 lba
+    lba=$(xorriso -indev "stdio:$iso" -find /live/filesystem.squashfs -exec report_lba -- 2>/dev/null |
+          awk '/^File data lba:/{print $6}')
+    [[ $lba =~ ^[0-9]+$ ]] || exit 1
+    check_ptp "$iso" "$((lba * 2048))"
+)

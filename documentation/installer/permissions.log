@@ -1,0 +1,4 @@
+Debian live-only
+PASS gst-ptp-helper mode, owner and exact capability set
+Debian combined
+PASS gst-ptp-helper mode, owner and exact capability set

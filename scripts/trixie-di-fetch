@@ -1,0 +1,41 @@
+#!/bin/bash
+# Fetch the installer using the same Debian keyring and index as the live root.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+src=$PWD
+cd build/trixie
+mkdir -p di/{archives,udeb,boot,empty/partial}
+gpgv --keyring ./keys/usr/share/keyrings/debian-archive-keyring.gpg InRelease
+grep -qx 'Codename: trixie' InRelease
+verified() {
+    local path=$1 dest=$2 hash=$3
+    [[ $hash =~ ^[a-f0-9]{64}$ ]]
+    if [[ ! -f $dest ]]; then
+        curl -fsSL --retry 2 "https://deb.debian.org/debian/dists/trixie/main/$path" -o "$dest.part"
+        echo "$hash  $dest.part" | sha256sum -c
+        mv "$dest.part" "$dest"
+    fi
+    echo "$hash  $dest" | sha256sum -c
+}
+images=installer-amd64/current/images
+for path in "$images/SHA256SUMS" debian-installer/binary-amd64/Packages.xz; do
+    verified "$path" "di/${path##*/}" "$(awk -v p="main/$path" 'length($1)==64 && $3==p{print $1}' InRelease)"
+done
+for f in vmlinuz initrd.gz; do
+    verified "$images/cdrom/gtk/$f" "di/$f" "$(awk -v p="./cdrom/gtk/$f" '$2==p{print $1}' di/SHA256SUMS)"
+done
+xz -dc di/Packages.xz >di/Packages
+awk '/^Filename: pool\//{print "\047https://deb.debian.org/debian/"$2"\047"}' di/Packages >di/udeb/plan.txt
+(cd "$src" && scripts/trixie-fetch --udeb)
+stage=$(cat tmpdir)
+[[ $stage == /tmp/eran-trixie.???????? && -O $stage ]]
+: >di/boot/plan.txt
+for target in 'grub-pc' 'grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr' 'cryptsetup-initramfs lvm2 dosfstools'; do
+    read -ra names <<< "$target"
+    apt-get -o "Dir::State::lists=$PWD/lists" -o "Dir::State::status=$stage/root/var/lib/dpkg/status" \
+        -o "Dir::Etc::sourcelist=$PWD/sources.list" -o Dir::Etc::sourceparts=- \
+        -o "Dir::Cache::archives=$PWD/di/empty" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= \
+        -o APT::Architecture=amd64 -o Acquire::Languages=none --no-install-recommends \
+        --print-uris --download-only -y install "${names[@]}" >>di/boot/plan.txt
+done
+(cd "$src" && scripts/trixie-fetch --boot)

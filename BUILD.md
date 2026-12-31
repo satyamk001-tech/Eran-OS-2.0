@@ -35,3 +35,24 @@ The rootless recipe bundles C11 binaries (`eran-*`), X11/Cairo/Pango/`librsvg` s
 Manual VM launchers (`./tests/vm bios` / `./tests/vm uefi`) attach QEMU monitor stdio by default. Set `ERAN_MONITOR_SOCKET=1` to use `tests/monitor` (backed by `build/bin/eran-monitor` via `AF_UNIX` sockets).
 
 For the Debian profile, run `bash tests/full-stage` to validate C binary staging and `.desktop` launchers (`desktop-file-utils`) without building a privileged image.
+
+## 3. Debian 13 live-only development image
+
+Run `make debian-live` as a normal user with private user and mount namespaces enabled, fakeroot-sysv, Debian packaging tools, and the compact build dependencies already staged. Reserve at least 4 GiB of free temporary space plus 2 GiB for packages and the ISO. Allow additional space when both directories share a filesystem. The temporary root, initramfs and compressed filesystem coexist during packaging.
+
+`scripts/trixie-plan` checks the signed index. The C fetcher verifies the package plan and reuses cached archives. Only the verified selection enters the package mount. The Debian launcher set uses XFCE Terminal and excludes the compact disk installer. Debian staging links JPEG statically to keep the Ubuntu JPEG ABI out of the guest. Rebuild the image for JPEG security updates.
+
+`make test-trixie` checks the image checksum and boots a diskless BIOS guest with networking disabled. Inspect `build/trixie/guest.log`, `desktop.png` and `calc.png`. A live desktop test does not establish installer, physical device or UEFI support.
+
+For the equivalent UEFI check use `make test-trixie-uefi`. The C harness uses OVMF with a private variables file under `build/trixie/uefi/`. Run BIOS and UEFI tests sequentially on memory-constrained hosts.
+
+## 4. Combined live and installer development image
+
+Run `make debian-live` to prepare the current Debian stage, followed by `make debian-installer`. The second target requires the same temporary root, an internet connection for uncached Debian packages and `apt-ftparchive`. Allow several GiB of additional free space. Debian Installer and the live root share a signed archive index. The local media indexes are generated for this disc. Release signing remains separate.
+
+- `make test-capabilities` reads the GStreamer helper's exact capability bytes, mode and owner directly from both ISO files.
+- `make probe-installer` starts a diskless, offline graphical installer probe. Inspect `build/trixie/di/screen.png`. The probe accepts one entry per line from `ret`, `tab`, `up`, `down`, `esc` and `quit`. Its exit code alone does not certify installation.
+- `make test-installer-live` (BIOS) or `make test-installer-live-uefi` (OVMF) boots the combined image's default live option and tests the desktop panel and Calculator.
+- For the separate compact installation test, `ERAN_VM_TMPDIR` selects a scratch directory for a newly created qcow2 disk and private OVMF variables. The test never accepts a disk path.
+
+The privileged `build.sh` profile stages `system/developer.packages` for a development toolchain including C/C++ headers, pkg-config and desktop development libraries. The rootless images use `system/packages` and include GCC and Make without this extra set.

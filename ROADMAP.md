@@ -46,3 +46,12 @@ Reference specification: `documentation/REQUIREMENTS.txt`.
 
 ## Phase 7 — Release
 - [ ] Full Debian 13 `live-build` CI run, bare-metal hardware testing, and release candidate sign-off.
+
+**VM Tested** — The Debian 13.8 live-only development ISO booted to EDE and launched Calculator in diskless BIOS and UEFI QEMU. Phase 7 still requires the full installer build, physical hardware checks and release sign-off.
+
+## Installer development checkpoint
+
+- **Build Verified** — Corrected GStreamer metadata in both Debian images. The combined installer includes a graphical frontend, local package indexes and GRUB packages.
+- **In Progress** — The installed Debian profile includes an i3lock command, a restricted APT index refresh helper and an upgrade preview. High contrast text is available in desktop search. Compact PAM integration, an unprivileged compact installer GUI, full package transactions, physical hardware validation and release approval remain open.
+
+**VM Tested** — The combined Debian image booted its live desktop under BIOS and UEFI. The BIOS installer loaded local components. Full disk installation, an installed Debian reboot and hardware validation remain release gates.

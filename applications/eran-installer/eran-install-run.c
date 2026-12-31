@@ -1,3 +1,4 @@
+#define _DEFAULT_SOURCE
 #include <unistd.h>
 #include <sys/types.h>
 #include <grp.h>
